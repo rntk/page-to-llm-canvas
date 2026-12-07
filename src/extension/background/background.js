@@ -80,6 +80,8 @@ import { createDispatcher } from './dispatch.js';
 import { installBackgroundRuntime } from './runtime.js';
 import { createRecordHandlers } from './handlers/recordHandlers.js';
 import { createChatHandlers } from './handlers/chatHandlers.js';
+import { createCanvasQueryHandlers } from './handlers/canvasQueryHandlers.js';
+import { LLM_TASK_TYPES } from '../../shared/runtime/telemetry.js';
 import { createMetricsHandlers } from './handlers/metricsHandlers.js';
 import { createProviderHandlers } from './handlers/providerHandlers.js';
 import { createDataManagementHandlers } from './handlers/dataManagementHandlers.js';
@@ -369,15 +371,35 @@ const decisionService = createProjectChatDecisionService({
   keepAlive: () => chrome.runtime.getPlatformInfo(),
 });
 
+// Canvas query mode ranks topics against a query on the page-scan decision
+// provider, falling back to the topic splitter's decision provider.
+const canvasQueryDecisionService = createProjectChatDecisionService({
+  getPageScanProvider: async () => (await getPageScanProvider()) ?? (await getDecisionProvider()),
+  createDecisionClient: ({ url, token, model }) =>
+    new DecisionClient({ baseUrl: url, apiKey: token, model }),
+  limit: async (task, signal) => {
+    await seedProviderLimiter();
+    return providerLimiter.run(task, signal, { priority: true });
+  },
+  wrapDecide,
+  getVerboseLogs: getStoredVerboseLogs,
+  keepAlive: () => chrome.runtime.getPlatformInfo(),
+  taskType: LLM_TASK_TYPES.CANVAS_QUERY_RANK,
+  noProviderMessage:
+    'Query mode needs a decision provider. Select one for the page scan or topic splitting in Options.',
+});
+
 // A full reset must stop every provider request, including page-scan decisions.
 const resetChatService = {
   cancelAll() {
     chatService.cancelAll();
     decisionService.cancelAll();
+    canvasQueryDecisionService.cancelAll();
   },
   activeCompletionJobs: () => [
     ...chatService.activeCompletionJobs(),
     ...decisionService.activeCompletionJobs(),
+    ...canvasQueryDecisionService.activeCompletionJobs(),
   ],
 };
 
@@ -421,6 +443,7 @@ const MESSAGE_HANDLERS = {
     providerRepository: { getActiveProvider },
     decisionService,
   }),
+  ...createCanvasQueryHandlers({ decisionService: canvasQueryDecisionService }),
   ...createMetricsHandlers({
     recordChatToolMetric,
     clearChatToolMetrics,

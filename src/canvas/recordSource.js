@@ -49,4 +49,22 @@ export const browserRecordSource = Object.freeze({
   stopSummaryTree(key) {
     return browserRuntimeMessenger.send({ type: MSG.stopSummaryTree, key });
   },
+  /** Whether query mode has a decision provider, and its context window. */
+  getCanvasQueryConfig() {
+    return browserRuntimeMessenger.send({ type: MSG.getCanvasQueryConfig });
+  },
+  /**
+   * One typed-question request of a query ranking, answered in the worker.
+   * @param {{state: object, questions: Record<string, object>, queryId: string}} request
+   */
+  decideCanvasQuery({ state, questions, queryId }) {
+    return browserRuntimeMessenger.send({ type: MSG.canvasQueryDecide, state, questions, queryId });
+  },
+  /**
+   * Aborts the in-flight requests of one query ranking.
+   * @param {string} queryId
+   */
+  cancelCanvasQuery(queryId) {
+    return browserRuntimeMessenger.send({ type: MSG.cancelCanvasQuery, queryId });
+  },
 });

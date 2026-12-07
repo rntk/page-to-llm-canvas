@@ -107,11 +107,15 @@ function CanvasZoomButtons({ onZoomIn, onZoomOut, onReset }) {
  * @param {boolean} props.showSummaryMode
  * @param {function(): void} props.onToggleSummaryMode
  * @param {boolean} [props.summaryModeAvailable]
+ * @param {boolean} [props.showQueryMode]
+ * @param {function(): void} [props.onToggleQueryMode]
  * @returns {JSX.Element}
  */
 function CanvasViewControls({
   showChat,
   onToggleChat,
+  showQueryMode,
+  onToggleQueryMode,
   showSummaryMode,
   onToggleSummaryMode,
   summaryModeAvailable,
@@ -128,6 +132,18 @@ function CanvasViewControls({
       >
         C
       </button>
+      {onToggleQueryMode && (
+        <button
+          type="button"
+          className={`canvas-view-toggle${showQueryMode ? ' is-active' : ''}`}
+          onClick={onToggleQueryMode}
+          title={showQueryMode ? 'Leave query mode' : 'Rank topics by a query'}
+          aria-label={showQueryMode ? 'Leave query mode' : 'Rank topics by a query'}
+          aria-pressed={showQueryMode}
+        >
+          Q
+        </button>
+      )}
       {summaryModeAvailable && (
         <button
           type="button"
@@ -209,6 +225,8 @@ function CanvasLevelControl({
  * @param {function(number): void} props.onLevelChange
  * @param {boolean} [props.showChat]
  * @param {function(): void} [props.onToggleChat]
+ * @param {boolean} [props.showQueryMode]
+ * @param {function(): void} [props.onToggleQueryMode]
  * @returns {JSX.Element}
  */
 function CanvasToolbar({
@@ -229,6 +247,8 @@ function CanvasToolbar({
   onLevelChange,
   showChat = false,
   onToggleChat,
+  showQueryMode = false,
+  onToggleQueryMode,
 }) {
   const [isFolded, setIsFolded] = useState(false);
   const [isHorizontal, setIsHorizontal] = useState(false);
@@ -280,6 +300,8 @@ function CanvasToolbar({
           <CanvasViewControls
             showChat={showChat}
             onToggleChat={onToggleChat}
+            showQueryMode={showQueryMode}
+            onToggleQueryMode={onToggleQueryMode}
             showSummaryMode={showSummaryMode}
             onToggleSummaryMode={onToggleSummaryMode}
             summaryModeAvailable={summaryModeAvailable}

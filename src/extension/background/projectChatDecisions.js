@@ -49,6 +49,8 @@ function providerQueueKey(provider) {
  * @param {Function} [deps.clearIntervalFn]
  * @param {Record<string, Function>} [deps.retryOptions] Overrides for
  *   `executeDecisionWithRetry` (sleep, random, maxAttempts), for tests.
+ * @param {string} [deps.taskType] Metrics bucket of every request (default: chat page scan).
+ * @param {string} [deps.noProviderMessage] Error returned when no provider is selected.
  */
 export function createProjectChatDecisionService({
   getPageScanProvider,
@@ -62,6 +64,8 @@ export function createProjectChatDecisionService({
   setIntervalFn = (fn, ms) => setInterval(fn, ms),
   clearIntervalFn = (id) => clearInterval(id),
   retryOptions = {},
+  taskType = SCAN_TASK_TYPE,
+  noProviderMessage = NO_PROVIDER_MESSAGE,
 }) {
   // Per-turn abort registry; best-effort like the chat completion service (a
   // worker restart drops the fetches along with the controllers).
@@ -162,7 +166,7 @@ export function createProjectChatDecisionService({
       try {
         provider = await getPageScanProvider();
         signal.throwIfAborted();
-        if (!provider) return { ok: false, error: NO_PROVIDER_MESSAGE };
+        if (!provider) return { ok: false, error: noProviderMessage };
         const verboseLogs = (await getVerboseLogs()) === true;
         signal.throwIfAborted();
         const client = createDecisionClient(provider);
@@ -175,11 +179,9 @@ export function createProjectChatDecisionService({
         // never holds one (as in the pipeline's decision binding).
         const response = await executeDecisionWithRetry(
           () =>
-            limit(
-              () => measuredDecide(state, questions, { signal, taskType: SCAN_TASK_TYPE }),
-              signal,
-              { providerKey: providerQueueKey(provider) },
-            ),
+            limit(() => measuredDecide(state, questions, { signal, taskType }), signal, {
+              providerKey: providerQueueKey(provider),
+            }),
           { signal, ...retryOptions },
         );
         if (!isPlainObject(response?.answers)) {

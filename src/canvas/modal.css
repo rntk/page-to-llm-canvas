@@ -1525,3 +1525,163 @@ body.canvas-global-dragging * {
     animation: none;
   }
 }
+
+/* ── Query mode: query bar and relevance histogram ─────────────────────── */
+
+.canvas-query-bar {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  z-index: 11;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: min(560px, calc(100% - 300px));
+  padding: 4px 8px;
+  border: 1px solid var(--ink);
+  background: var(--surface-frost);
+  backdrop-filter: blur(14px);
+  transform: translateX(-50%);
+}
+
+.canvas-query-bar__input {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--on-surface);
+  font-size: 13px;
+}
+
+.canvas-query-bar__btn {
+  padding: 4px 8px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.canvas-query-bar__btn:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.canvas-query-bar__btn:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.canvas-query-bar__status {
+  color: var(--on-surface-muted);
+  font-family: var(--font-data);
+  font-size: 11px;
+}
+
+.canvas-query-bar__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.canvas-article-with-summaries .canvas-query-histogram {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--canvas-topic-hierarchy-width, var(--canvas-query-width-fallback, 288px));
+  font-size: var(--canvas-zoom-title-font-size, 13px);
+}
+
+.canvas-query-histogram__axis {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 24px;
+  border-left: 1px solid var(--ink);
+}
+
+/* Both the bar and the label follow the same animated edge. */
+@property --canvas-query-fill {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+.canvas-query-histogram__row {
+  position: absolute;
+  right: 24px;
+  left: 24px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed var(--ghost);
+  background: transparent;
+  color: var(--on-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: --canvas-query-fill 240ms ease-out;
+}
+
+.canvas-query-histogram__row:hover,
+.canvas-query-histogram__row.is-active {
+  background: var(--surface-low);
+}
+
+.canvas-query-histogram__bar {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  left: 0;
+  background: var(--on-surface-muted);
+  opacity: 0.35;
+  width: var(--canvas-query-fill);
+}
+
+.canvas-query-histogram__row.is-unsettled .canvas-query-histogram__bar {
+  background: var(--accent);
+  opacity: 0.45;
+}
+
+.canvas-query-histogram__row.is-match .canvas-query-histogram__bar {
+  background: var(--accent);
+  opacity: 0.9;
+}
+
+.canvas-query-histogram__label {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 10px;
+  color: var(--on-surface);
+  font-size: 0.8em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (forced-colors: none) {
+  .canvas-query-histogram__row.is-match .canvas-query-histogram__label {
+    background-image: linear-gradient(
+      to right,
+      var(--surface) var(--canvas-query-fill),
+      var(--on-surface) var(--canvas-query-fill)
+    );
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+.canvas-query-histogram__percent {
+  font-family: var(--font-data);
+  font-weight: 700;
+}

@@ -17,6 +17,7 @@ export const LLM_TASK_TYPES = Object.freeze({
   CHAT_SYNTHESIS: 'chat_synthesis',
   CHAT_PAGE_SCAN: 'chat_page_scan',
   CHAT_PAGE_AGENT: 'chat_page_agent',
+  CANVAS_QUERY_RANK: 'canvas_query_rank',
   UNKNOWN: 'unknown',
 });
 

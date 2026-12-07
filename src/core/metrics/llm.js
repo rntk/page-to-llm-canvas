@@ -62,6 +62,7 @@ export const LLM_TASK_TYPE_LABELS = Object.freeze({
   [LLM_TASK_TYPES.CHAT_SYNTHESIS]: 'Chat synthesis',
   [LLM_TASK_TYPES.CHAT_PAGE_SCAN]: 'Chat page scan',
   [LLM_TASK_TYPES.CHAT_PAGE_AGENT]: 'Chat page helper',
+  [LLM_TASK_TYPES.CANVAS_QUERY_RANK]: 'Canvas query ranking',
   [LLM_TASK_TYPES.UNKNOWN]: 'Unknown',
 });
 

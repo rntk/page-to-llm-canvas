@@ -8,6 +8,7 @@ import { createProviderHandlers } from './providerHandlers.js';
 import { createDataManagementHandlers } from './dataManagementHandlers.js';
 import { createNavigationHandlers } from './navigationHandlers.js';
 import { createProjectHandlers } from './projectHandlers.js';
+import { createCanvasQueryHandlers } from './canvasQueryHandlers.js';
 
 const stubSupervisor = () => ({
   startPipeline: vi.fn(async () => {}),
@@ -78,6 +79,7 @@ function buildGroups() {
     }),
     navigation: createNavigationHandlers({ openOptionsPage: vi.fn(async () => {}) }),
     project: createProjectHandlers({ projectService: {}, pageChatService: {} }),
+    canvasQuery: createCanvasQueryHandlers({ decisionService: {} }),
   };
 }
 
@@ -111,6 +113,7 @@ describe('message handler registry (no chrome global)', () => {
       ...groups.dataManagement,
       ...groups.navigation,
       ...groups.project,
+      ...groups.canvasQuery,
     };
 
     expect(Object.keys(merged).sort()).toEqual(
@@ -138,6 +141,9 @@ describe('message handler registry (no chrome global)', () => {
         MSG.cancelChatTurn,
         MSG.getProjectChatScanConfig,
         MSG.projectChatDecide,
+        MSG.getCanvasQueryConfig,
+        MSG.canvasQueryDecide,
+        MSG.cancelCanvasQuery,
         MSG.listChats,
         MSG.getChat,
         MSG.appendChatTurn,

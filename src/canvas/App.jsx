@@ -14,6 +14,9 @@ import CanvasTopicHierarchyRail from './components/CanvasTopicHierarchyRail.jsx'
 import CanvasSummaryView from './components/CanvasSummaryView.jsx';
 import CanvasToolbar from './components/CanvasToolbar.jsx';
 import CanvasStartupOverlay from './components/CanvasStartupOverlay.jsx';
+import CanvasQueryBar from './components/CanvasQueryBar.jsx';
+import CanvasQueryHistogram from './components/CanvasQueryHistogram.jsx';
+import { useTopicQueryRanking } from './hooks/useTopicQueryRanking.js';
 import ArticleHtml from './components/ArticleHtml.jsx';
 import { useCanvasTransform } from './hooks/useCanvasTransform.js';
 import { clampScale } from '../utils/canvasMath.js';
@@ -149,6 +152,9 @@ function CanvasApp({
 }) {
   const [showSummaryModeRaw, setShowSummaryMode] = useState(false);
   const [showTopicHierarchy, setShowTopicHierarchy] = useState(true);
+  // Query mode ranks topics against a query and swaps the rail for a histogram.
+  // It reads the article, so it suspends summary mode.
+  const [showQueryMode, setShowQueryMode] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [scopeRequest, setScopeRequest] = useState(null);
   const handleScopeRequestHandled = useCallback(() => setScopeRequest(null), []);
@@ -290,7 +296,21 @@ function CanvasApp({
     summaryCards,
     summariesDisabled,
     showSummaryMode,
-  } = useCanvasRecordViewModel({ record, selectedLevel, showSummaryModeRaw });
+  } = useCanvasRecordViewModel({
+    record,
+    selectedLevel,
+    showSummaryModeRaw: showSummaryModeRaw && !showQueryMode,
+  });
+
+  const queryRanking = useTopicQueryRanking({
+    recordSource,
+    topics,
+    sentences,
+    title: record?.title || record?.sourceTitle || '',
+  });
+  const { stop: stopQuery } = queryRanking;
+  // Any rail (hierarchy, summary cards, query histogram) reserves the left gutter.
+  const hasRailGutter = showTopicHierarchy || showSummaryMode || showQueryMode;
 
   const { sentenceMetrics, summaryMetricsState, refreshSentenceRanges, hasSettledLayout } =
     useSentenceMetrics({
@@ -347,7 +367,7 @@ function CanvasApp({
     anchorRef: articleTextRef,
     viewport,
     flashFocus,
-    deps: [showSummaryMode, selectedLevel, showTopicHierarchy],
+    deps: [showSummaryMode, selectedLevel, showTopicHierarchy, hasRailGutter],
   });
 
   // Remembers the view each topic jump leaves behind so one click/Backspace returns to it (and back).
@@ -531,8 +551,40 @@ function CanvasApp({
     if (summariesDisabled) return;
     // Content swaps wholesale, so reset vertical position to the top margin; horizontal stays.
     captureAnchor(true);
+    if (showQueryMode) {
+      // Summary mode replaces the article the histogram is aligned with; its Stop button goes too.
+      stopQuery();
+      setShowQueryMode(false);
+      setShowSummaryMode(true);
+      return;
+    }
     setShowSummaryMode((v) => !v);
-  }, [captureAnchor, summariesDisabled]);
+  }, [captureAnchor, summariesDisabled, showQueryMode, stopQuery]);
+
+  const handleToggleQueryMode = useCallback(() => {
+    // Summary mode swaps content; in article mode only a hidden hierarchy changes the rail gutter.
+    if (showSummaryMode) captureAnchor(true);
+    else if (!showTopicHierarchy) captureAnchor(false);
+    if (showQueryMode) stopQuery();
+    setShowQueryMode(!showQueryMode);
+    clearSelection();
+  }, [captureAnchor, clearSelection, showQueryMode, showSummaryMode, showTopicHierarchy, stopQuery]);
+
+  const handleQueryBarEnter = useCallback(
+    (bar) => enterTopic({ path: bar.path, cardKey: bar.key }),
+    [enterTopic],
+  );
+  const handleQueryBarLeave = useCallback(
+    (bar) => leaveTopic({ path: bar.path, cardKey: bar.key }),
+    [leaveTopic],
+  );
+  const handleQueryBarSelect = useCallback(
+    (bar) => {
+      toggleTopic({ path: bar.path, cardKey: bar.key });
+      zoomToTopic(bar.path, bar);
+    },
+    [toggleTopic, zoomToTopic],
+  );
 
   const handleToggleTopicHierarchy = useCallback(() => {
     captureAnchor(false);
@@ -600,7 +652,7 @@ function CanvasApp({
             >
               <div
                 ref={summaryWrapRef}
-                className={`canvas-article-with-summaries${showTopicHierarchy || showSummaryMode ? ' has-topic-hierarchy' : ''}${showSummaryMode ? ' is-summary-mode' : ''}`}
+                className={`canvas-article-with-summaries${hasRailGutter ? ' has-topic-hierarchy' : ''}${showSummaryMode ? ' is-summary-mode' : ''}${showQueryMode ? ' is-query-mode' : ''}`}
                 style={{
                   '--current-summary-width-fallback': `${currentSummaryWidth}px`,
                 }}
@@ -623,8 +675,20 @@ function CanvasApp({
                   <ArticleHtml html={articleHtml} articleTextRef={articleTextRef} />
                 )}
 
+                {showQueryMode && (
+                  <CanvasQueryHistogram
+                    passages={queryRanking.passages}
+                    scores={queryRanking.scores}
+                    sentenceMetrics={sentenceMetrics}
+                    width={railWidth}
+                    activeKey={activeTarget?.cardKey ?? null}
+                    onEnter={handleQueryBarEnter}
+                    onLeave={handleQueryBarLeave}
+                    onSelect={handleQueryBarSelect}
+                  />
+                )}
                 <CanvasTopicHierarchyRail
-                  show={showTopicHierarchy || showSummaryMode}
+                  show={(showTopicHierarchy || showSummaryMode) && !showQueryMode}
                   selectedLevel={selectedLevel}
                   topicCards={zoomAdjustedTopicCards}
                   railWidth={railWidth}
@@ -655,6 +719,18 @@ function CanvasApp({
           </div>
 
           {sourceBar}
+          {showQueryMode && (
+            <CanvasQueryBar
+              initialQuery={queryRanking.query}
+              status={queryRanking.status}
+              error={queryRanking.error}
+              ranked={queryRanking.scores.size}
+              total={queryRanking.passages.length}
+              onSubmit={queryRanking.run}
+              onStop={queryRanking.stop}
+              onClose={handleToggleQueryMode}
+            />
+          )}
           <CanvasToolbar
             onClose={onClose}
             onNavigate={handleNavigate}
@@ -671,6 +747,8 @@ function CanvasApp({
             onLevelChange={handleLevelChange}
             showChat={showChat}
             onToggleChat={handleToggleChat}
+            showQueryMode={showQueryMode}
+            onToggleQueryMode={handleToggleQueryMode}
             hasReturnPoint={hasReturnPoint}
             onReturnToView={returnToCapturedView}
           />
