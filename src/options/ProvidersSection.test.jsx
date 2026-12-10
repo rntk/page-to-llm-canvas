@@ -444,3 +444,80 @@ describe('provider form unsaved-changes and token-wipe UX', () => {
     }
   });
 });
+
+describe('Meta AI provider form and table', () => {
+  it('seeds muse-spark-1.3, shows reasoning effort without url or service tier, and submits meta_ai', async () => {
+    listProviders.mockResolvedValue({ providers: [], activeId: null, error: null });
+    sendMessage.mockResolvedValue({ ok: true });
+    const { container, mount, cleanup } = renderSection();
+    try {
+      await mount();
+      await openAddForm(container);
+      await act(async () => {
+        const select = container.querySelector('#provider-type');
+        select.value = 'meta_ai';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(container.querySelector('#provider-model').value).toBe('muse-spark-1.3');
+      expect(container.querySelector('#provider-token').placeholder).toBe('LLM_...');
+      expect(container.querySelector('#provider-url')).toBeNull();
+      expect(container.querySelector('#provider-service-tier')).toBeNull();
+      const effortSelect = container.querySelector('#provider-reasoning-effort');
+      expect(effortSelect).not.toBeNull();
+      expect(Array.from(effortSelect.options).map((option) => option.value)).toEqual([
+        '',
+        'minimal',
+        'low',
+        'medium',
+        'high',
+        'xhigh',
+        'max',
+      ]);
+      await act(async () => {
+        effortSelect.value = 'medium';
+        effortSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await act(async () => submitForm(container));
+      expect(sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'saveProvider',
+          provider: expect.objectContaining({
+            type: 'meta_ai',
+            model: 'muse-spark-1.3',
+            reasoningEffort: 'medium',
+          }),
+        }),
+      );
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('displays Meta AI and its reasoningEffort badge in the provider table', async () => {
+    listProviders.mockResolvedValue({
+      providers: [
+        {
+          id: 'meta-1',
+          name: 'Meta Spark',
+          type: 'meta_ai',
+          model: 'muse-spark-1.3',
+          reasoningEffort: 'high',
+          hasToken: true,
+        },
+      ],
+      activeId: 'meta-1',
+      error: null,
+    });
+    const { container, mount, cleanup } = renderSection();
+    try {
+      await mount();
+      const rowText = container.querySelector('tbody tr').textContent;
+      expect(rowText).toContain('Meta Spark');
+      expect(rowText).toContain('Meta AI');
+      expect(rowText).toContain('muse-spark-1.3');
+      expect(rowText).toContain('high');
+    } finally {
+      cleanup();
+    }
+  });
+});

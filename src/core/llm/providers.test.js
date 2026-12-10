@@ -4,6 +4,7 @@ import {
   PROVIDER_TYPES,
   PROVIDER_DEFINITIONS,
   ServiceTier,
+  ReasoningEffort,
   getProviderDefinition,
   isCompletionProvider,
   isDecisionProvider,
@@ -52,6 +53,20 @@ describe('provider definitions', () => {
     expect(PROVIDER_DEFINITIONS.find((d) => d.type === ProviderType.OPENAI).requiresUrl).toBe(
       false,
     );
+  });
+
+  it('defines Meta AI as a completion provider without a custom URL', () => {
+    const def = getProviderDefinition(ProviderType.META_AI);
+    expect(def).toMatchObject({
+      type: 'meta_ai',
+      displayName: 'Meta AI',
+      defaultModel: 'muse-spark-1.3',
+      requiresUrl: false,
+      capability: 'completion',
+    });
+    expect(def.models).toEqual(['muse-spark-1.3', 'muse-ember-1.1', 'muse-wonder-1.0']);
+    expect(isCompletionProvider({ type: ProviderType.META_AI })).toBe(true);
+    expect(isDecisionProvider({ type: ProviderType.META_AI })).toBe(false);
   });
 });
 
@@ -174,6 +189,57 @@ describe('normalizeProvider', () => {
         name: 'n',
         model: 'm',
         url: 'http://localhost:8989',
+        serviceTier: ServiceTier.FLEX,
+      }),
+    ).toThrow(/Service tier/);
+  });
+
+  it('normalizes supported reasoning efforts for meta_ai and rejects invalid combinations', () => {
+    expect(
+      normalizeProvider({
+        type: ProviderType.META_AI,
+        name: 'Meta',
+        model: 'muse-spark-1.3',
+        reasoningEffort: ReasoningEffort.MEDIUM,
+      }).reasoningEffort,
+    ).toBe(ReasoningEffort.MEDIUM);
+    expect(
+      normalizeProvider({
+        type: ProviderType.META_AI,
+        name: 'Meta',
+        model: 'muse-spark-1.3',
+        reasoningEffort: '  ',
+      }).reasoningEffort,
+    ).toBeUndefined();
+    expect(() =>
+      normalizeProvider({
+        type: ProviderType.META_AI,
+        name: 'Meta',
+        model: 'muse-spark-1.3',
+        reasoningEffort: 'none',
+      }),
+    ).toThrow(/Reasoning effort/);
+    expect(() =>
+      normalizeProvider({
+        type: ProviderType.META_AI,
+        name: 'Meta',
+        model: 'muse-spark-1.3',
+        reasoningEffort: 'bogus',
+      }),
+    ).toThrow(/Reasoning effort/);
+    expect(() =>
+      normalizeProvider({
+        type: ProviderType.OPENAI,
+        name: 'OpenAI',
+        model: 'gpt-4o',
+        reasoningEffort: ReasoningEffort.HIGH,
+      }),
+    ).toThrow(/Reasoning effort/);
+    expect(() =>
+      normalizeProvider({
+        type: ProviderType.META_AI,
+        name: 'Meta',
+        model: 'muse-spark-1.3',
         serviceTier: ServiceTier.FLEX,
       }),
     ).toThrow(/Service tier/);

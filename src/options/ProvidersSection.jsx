@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   PROVIDER_DEFINITIONS,
+  ProviderType,
+  REASONING_EFFORT_DEFINITIONS,
   SERVICE_TIER_DEFINITIONS,
   getProviderDefinition,
   isCompletionProvider,
@@ -83,6 +85,7 @@ export function ProvidersSection() {
   const isDecision = def?.capability === 'decision';
   const decisionProviders = providers.filter(isDecisionProvider);
   const serviceTiers = SERVICE_TIER_DEFINITIONS[form.type] || [];
+  const reasoningEfforts = REASONING_EFFORT_DEFINITIONS[form.type] || [];
   const isEditing = !!form.id;
   const editingProvider = isEditing ? providers.find((provider) => provider.id === form.id) : null;
 
@@ -279,6 +282,9 @@ export function ProvidersSection() {
                     {provider.serviceTier ? (
                       <span className="badge">{provider.serviceTier}</span>
                     ) : null}
+                    {provider.reasoningEffort ? (
+                      <span className="badge">{provider.reasoningEffort}</span>
+                    ) : null}
                   </td>
                   <td>
                     <button type="button" onClick={() => edit(provider)}>
@@ -405,7 +411,9 @@ export function ProvidersSection() {
               type="password"
               value={form.token}
               onChange={setField('token')}
-              placeholder={requiresUrl ? 'optional' : 'sk-...'}
+              placeholder={
+                requiresUrl ? 'optional' : form.type === ProviderType.META_AI ? 'LLM_...' : 'sk-...'
+              }
               aria-describedby="provider-token-note"
               autoComplete="off"
             />
@@ -449,6 +457,24 @@ export function ProvidersSection() {
                 {serviceTiers.map((tier) => (
                   <option key={tier.value} value={tier.value}>
                     {tier.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
+          {reasoningEfforts.length ? (
+            <div className="field">
+              <label htmlFor="provider-reasoning-effort">Reasoning effort</label>
+              <select
+                id="provider-reasoning-effort"
+                value={form.reasoningEffort}
+                onChange={setField('reasoningEffort')}
+              >
+                <option value="">Provider default</option>
+                {reasoningEfforts.map((effort) => (
+                  <option key={effort.value} value={effort.value}>
+                    {effort.label}
                   </option>
                 ))}
               </select>

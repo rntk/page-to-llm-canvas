@@ -413,6 +413,143 @@ describe('createClient dispatch', () => {
     expect(body.messages[0].reasoning_content).toBe('trace');
   });
 
+  it('meta_ai client posts to api.meta.ai/v1 with bearer token and prompt_cache_key, omitting unset optional fields', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      okJson({
+        choices: [{ message: { content: 'hello from muse' } }],
+        usage: {
+          prompt_tokens: 1000,
+          completion_tokens: 50,
+          total_tokens: 1050,
+          prompt_tokens_details: { cached_tokens: 600 },
+          completion_tokens_details: { reasoning_tokens: 20 },
+        },
+      }),
+    );
+    const client = createClient({
+      type: 'meta_ai',
+      model: 'muse-spark-1.3',
+      token: 'LLM_123_secret',
+    });
+    const result = await client.complete({ prompt: 'p' });
+    expect(result).toMatchObject({
+      content: 'hello from muse',
+      provider: 'meta_ai',
+      model: 'muse-spark-1.3',
+      usage: {
+        inputTokens: 1000,
+        outputTokens: 50,
+        totalTokens: 1050,
+        reasoningTokens: 20,
+        cacheReadTokens: 600,
+        cacheMissTokens: 400,
+      },
+    });
+    const [url, init] = vi.mocked(fetch).mock.calls[0];
+    expect(url).toBe('https://api.meta.ai/v1/chat/completions');
+    expect(init.headers.Authorization).toBe('Bearer LLM_123_secret');
+    const body = JSON.parse(init.body);
+    expect(body).toEqual({
+      model: 'muse-spark-1.3',
+      messages: [{ role: 'user', content: 'p' }],
+      prompt_cache_key: 'pagetollm-canvas',
+    });
+    expect(body.cache_prompt).toBeUndefined();
+    expect(body.service_tier).toBeUndefined();
+    expect('temperature' in body).toBe(false);
+    expect('reasoning_effort' in body).toBe(false);
+  });
+
+  it('meta_ai client forwards configured reasoning_effort and temperature', async () => {
+    vi.mocked(fetch).mockResolvedValue(okJson({ choices: [{ message: { content: 'hi' } }] }));
+    const client = createClient({
+      type: 'meta_ai',
+      model: 'muse-ember-1.1',
+      token: 'LLM_123_secret',
+      reasoningEffort: 'low',
+    });
+    await client.complete({ prompt: 'p', temperature: 0.7 });
+    const body = JSON.parse(vi.mocked(fetch).mock.calls[0][1].body);
+    expect(body).toEqual({
+      model: 'muse-ember-1.1',
+      messages: [{ role: 'user', content: 'p' }],
+      temperature: 0.7,
+      reasoning_effort: 'low',
+      prompt_cache_key: 'pagetollm-canvas',
+    });
+  });
+
+  it('meta_ai client omits reasoning_content on both tool-less and tool-carrying requests while forwarding tools', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      okJson({
+        choices: [
+          {
+            message: {
+              content: null,
+              tool_calls: [
+                {
+                  id: 'call-2',
+                  type: 'function',
+                  function: { name: 'highlight_span', arguments: '{"start_line":1,"end_line":2}' },
+                },
+              ],
+            },
+            finish_reason: 'tool_calls',
+          },
+        ],
+      }),
+    );
+    const client = createClient({
+      type: 'meta_ai',
+      model: 'muse-spark-1.3',
+      token: 'LLM_123_secret',
+    });
+
+    await client.complete({
+      messages: [{ role: 'assistant', content: 'hi', reasoning: 'prior reasoning' }],
+    });
+    const toolLessBody = JSON.parse(vi.mocked(fetch).mock.calls[0][1].body);
+    expect(toolLessBody.messages[0]).toEqual({ role: 'assistant', content: 'hi' });
+    expect('reasoning_content' in toolLessBody.messages[0]).toBe(false);
+
+    const tools = [
+      {
+        name: 'highlight_span',
+        description: 'Highlight evidence',
+        parameters: { type: 'object', properties: {} },
+      },
+    ];
+    const result = await client.complete({
+      messages: [
+        { role: 'user', content: 'q' },
+        {
+          role: 'assistant',
+          content: '',
+          reasoning: 'prior reasoning',
+          toolCalls: [{ id: 'call-1', name: 'highlight_span', arguments: { a: 1 } }],
+        },
+        { role: 'tool', content: 'result', toolCallId: 'call-1' },
+      ],
+      tools,
+      toolChoice: 'auto',
+      parallelToolCalls: true,
+    });
+    const toolBody = JSON.parse(vi.mocked(fetch).mock.calls[1][1].body);
+    expect('reasoning_content' in toolBody.messages[1]).toBe(false);
+    expect(toolBody.messages[1].tool_calls[0].function.arguments).toBe('{"a":1}');
+    expect(toolBody.messages[2]).toEqual({
+      role: 'tool',
+      content: 'result',
+      tool_call_id: 'call-1',
+    });
+    expect(toolBody.tools[0].function.name).toBe('highlight_span');
+    expect(toolBody.tool_choice).toBe('auto');
+    expect(toolBody.parallel_tool_calls).toBe(true);
+    expect(result.toolCalls).toEqual([
+      { id: 'call-2', name: 'highlight_span', arguments: { start_line: 1, end_line: 2 } },
+    ]);
+  });
+
   it('openai_comp client requires a url and adds cache_prompt', async () => {
     expect(() => createClient({ type: 'openai_comp', model: 'm' })).toThrow(/base URL/);
 

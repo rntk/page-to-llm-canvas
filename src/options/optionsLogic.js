@@ -25,7 +25,7 @@ function temperaturesToForm(stored) {
 }
 
 /**
- * @returns {{id: string, name: string, type: string, model: string, token: string, url: string, serviceTier: string, contextWindowTokens: string, temperatures: Record<string, string>}}
+ * @returns {{id: string, name: string, type: string, model: string, token: string, url: string, serviceTier: string, reasoningEffort: string, contextWindowTokens: string, temperatures: Record<string, string>}}
  */
 export function createEmptyProviderForm() {
   return {
@@ -36,6 +36,7 @@ export function createEmptyProviderForm() {
     token: '',
     url: '',
     serviceTier: '',
+    reasoningEffort: '',
     contextWindowTokens: '',
     temperatures: temperaturesToForm(),
   };
@@ -70,6 +71,7 @@ export function providerToForm(provider) {
     token: '',
     url: provider.url || '',
     serviceTier: provider.serviceTier || '',
+    reasoningEffort: provider.reasoningEffort || '',
     contextWindowTokens: provider.contextWindowTokens ? String(provider.contextWindowTokens) : '',
     temperatures: temperaturesToForm(provider.temperatures),
   };
@@ -108,6 +110,7 @@ export function updateProviderFormType(form, type, defaultModel = '') {
     type,
     model: form.model || defaultModel || '',
     serviceTier: '',
+    reasoningEffort: '',
   };
 }
 

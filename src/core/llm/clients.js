@@ -22,6 +22,13 @@ const OPENAI_PROMPT_CACHE_KEY = 'pagetollm-canvas';
 const ANTHROPIC_CACHE_CONTROL = Object.freeze({ type: 'ephemeral' });
 const ANTHROPIC_CACHE_PREFIX_MARKER = PROMPT_DELIMITER.boundaryMarker;
 
+/** @enum {string} */
+const ReasoningContentMode = Object.freeze({
+  ALWAYS: 'always',
+  TOOLS_ONLY: 'tools-only',
+  NEVER: 'never',
+});
+
 /** @param {string} text */
 export function stripThink(text) {
   return text.replace(THINK_TAG_RE, '').trim();
@@ -346,19 +353,20 @@ function logClientVerbose(logger, verboseLogs, ...args) {
 }
 
 /**
- * OpenAI-compatible `/chat/completions` client (openai, openrouter, openai_comp).
- * `cachePrompt` adds the llama.cpp-specific `cache_prompt` flag; only safe for
- * local servers. An unset temperature is never sent, which is how models that
- * reject the parameter are served.
+ * OpenAI-compatible `/chat/completions` client (openai, openrouter, meta_ai,
+ * deepseek, openai_comp). `cachePrompt` adds the llama.cpp-specific
+ * `cache_prompt` flag; only safe for local servers. An unset temperature is
+ * never sent, which is how models that reject the parameter are served.
  * @param {object} options Client options.
  * @param {string} options.baseUrl
  * @param {string} [options.apiKey]
  * @param {string} options.model
  * @param {string} [options.serviceTier]
+ * @param {string} [options.reasoningEffort]
  * @param {boolean} [options.cachePrompt]
  * @param {string} [options.promptCacheKey]
- * @param {boolean} [options.stripReasoningContent] Omit `reasoning_content`
- *   on requests without tools; tool-carrying requests always keep it.
+ * @param {ReasoningContentMode} [options.reasoningContentMode] Controls when
+ *   outbound assistant messages include `reasoning_content`.
  * @param {string} [options.providerLabel]
  * @param {Function} options.fetchImpl HTTP transport.
  * @param {{info: Function, warn?: Function}} options.logger Client logger.
@@ -368,9 +376,10 @@ function openAICompatibleClient({
   apiKey,
   model,
   serviceTier,
+  reasoningEffort,
   cachePrompt = false,
   promptCacheKey = '',
-  stripReasoningContent = false,
+  reasoningContentMode = ReasoningContentMode.ALWAYS,
   providerLabel = 'openai-compatible',
   fetchImpl,
   logger,
@@ -391,6 +400,9 @@ function openAICompatibleClient({
       const headers = { 'Content-Type': 'application/json' };
       if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
       const hasTools = Array.isArray(tools) && tools.length > 0;
+      const includeReasoningContent =
+        reasoningContentMode === ReasoningContentMode.ALWAYS ||
+        (reasoningContentMode === ReasoningContentMode.TOOLS_ONLY && hasTools);
       const body = {
         model,
         messages:
@@ -398,14 +410,16 @@ function openAICompatibleClient({
             ? messages.map((message) =>
                 toProviderMessage(message, {
                   // DeepSeek thinking mode 400s without reasoning_content on
-                  // tool follow-ups and ignores it on tool-less requests.
-                  includeReasoningContent: !stripReasoningContent || hasTools,
+                  // tool follow-ups and ignores it on tool-less requests;
+                  // Meta AI Chat Completions does not carry reasoning across turns.
+                  includeReasoningContent,
                 }),
               )
             : [{ role: 'user', content: prompt }],
       };
       if (Number.isFinite(temperature)) body.temperature = temperature;
       if (serviceTier) body.service_tier = serviceTier;
+      if (reasoningEffort) body.reasoning_effort = reasoningEffort;
       if (promptCacheKey) body.prompt_cache_key = promptCacheKey;
       if (cachePrompt) body.cache_prompt = true;
       if (hasTools) body.tools = tools.map(toProviderTool);
@@ -706,6 +720,8 @@ function toAnthropicServiceTier(serviceTier) {
  * @param {string} provider.model
  * @param {string} [provider.token]
  * @param {string} [provider.url]
+ * @param {string} [provider.serviceTier]
+ * @param {string} [provider.reasoningEffort]
  * @param {number} [provider.contextWindowTokens] Declared context window; caps
  *   the output allowance requested from the provider.
  * @param {object} [dependencies] Client dependencies.
@@ -737,7 +753,7 @@ export function createClient(
   if (!provider || typeof provider !== 'object') {
     throw new Error('Provider is required');
   }
-  const { type, model, token, url, serviceTier, contextWindowTokens } = provider;
+  const { type, model, token, url, serviceTier, reasoningEffort, contextWindowTokens } = provider;
   if (typeof transport !== 'function') throw new Error('LLM transport is required');
   switch (type) {
     case ProviderType.OPENAI:
@@ -757,7 +773,7 @@ export function createClient(
         apiKey: token,
         model,
         // Echoed reasoning_content is sent only on tool-carrying requests.
-        stripReasoningContent: true,
+        reasoningContentMode: ReasoningContentMode.TOOLS_ONLY,
         providerLabel: 'deepseek',
         fetchImpl: transport,
         logger,
@@ -769,6 +785,18 @@ export function createClient(
         model,
         serviceTier,
         providerLabel: 'openrouter',
+        fetchImpl: transport,
+        logger,
+      });
+    case ProviderType.META_AI:
+      return openAICompatibleClient({
+        baseUrl: 'https://api.meta.ai/v1',
+        apiKey: token,
+        model,
+        reasoningEffort,
+        promptCacheKey: OPENAI_PROMPT_CACHE_KEY,
+        reasoningContentMode: ReasoningContentMode.NEVER,
+        providerLabel: ProviderType.META_AI,
         fetchImpl: transport,
         logger,
       });

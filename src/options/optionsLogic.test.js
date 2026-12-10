@@ -29,6 +29,7 @@ describe('provider form helpers', () => {
       token: '',
       url: '',
       serviceTier: '',
+      reasoningEffort: '',
       contextWindowTokens: '',
       temperatures: { summaries: '', chat: '', splitting: '' },
     });
@@ -69,6 +70,7 @@ describe('provider form helpers', () => {
         token: 'secret',
         url: '',
         serviceTier: 'auto',
+        reasoningEffort: 'medium',
         contextWindowTokens: 128000,
         temperatures: { summaries: 0.8 },
       }),
@@ -80,6 +82,7 @@ describe('provider form helpers', () => {
       token: '',
       url: '',
       serviceTier: 'auto',
+      reasoningEffort: 'medium',
       contextWindowTokens: '128000',
       temperatures: { summaries: '0.8', chat: '', splitting: '' },
     });
@@ -92,9 +95,14 @@ describe('provider form helpers', () => {
     expect(form).toEqual(createEmptyProviderForm());
   });
 
-  it('preserves the model when switching provider type and clears service tier', () => {
+  it('preserves the model when switching provider type and clears service tier and reasoning effort', () => {
     const next = updateProviderFormType(
-      { ...createEmptyProviderForm(), model: 'custom-model', serviceTier: 'priority' },
+      {
+        ...createEmptyProviderForm(),
+        model: 'custom-model',
+        serviceTier: 'priority',
+        reasoningEffort: 'high',
+      },
       'anthropic',
       'claude-haiku-4-5',
     );
@@ -106,6 +114,7 @@ describe('provider form helpers', () => {
       token: '',
       url: '',
       serviceTier: '',
+      reasoningEffort: '',
       contextWindowTokens: '',
       temperatures: { summaries: '', chat: '', splitting: '' },
     });
@@ -122,6 +131,7 @@ describe('provider form helpers', () => {
       token: '',
       url: '',
       serviceTier: '',
+      reasoningEffort: '',
       contextWindowTokens: '',
       temperatures: { summaries: '', chat: '', splitting: '' },
     });

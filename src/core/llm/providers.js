@@ -18,6 +18,7 @@ export const ProviderType = Object.freeze({
   DEEPSEEK: 'deepseek',
   ANTHROPIC: 'anthropic',
   OPENROUTER: 'openrouter',
+  META_AI: 'meta_ai',
   OPENAI_COMP: 'openai_comp',
   LLAMA_DECISION: 'llama_decision',
 });
@@ -45,6 +46,26 @@ export const SERVICE_TIER_DEFINITIONS = Object.freeze({
   [ProviderType.OPENROUTER]: Object.freeze([
     { value: ServiceTier.FLEX, label: 'Flex' },
     { value: ServiceTier.PRIORITY, label: 'Priority' },
+  ]),
+});
+
+export const ReasoningEffort = Object.freeze({
+  MINIMAL: 'minimal',
+  LOW: 'low',
+  MEDIUM: 'medium',
+  HIGH: 'high',
+  XHIGH: 'xhigh',
+  MAX: 'max',
+});
+
+export const REASONING_EFFORT_DEFINITIONS = Object.freeze({
+  [ProviderType.META_AI]: Object.freeze([
+    { value: ReasoningEffort.MINIMAL, label: 'Minimal' },
+    { value: ReasoningEffort.LOW, label: 'Low' },
+    { value: ReasoningEffort.MEDIUM, label: 'Medium' },
+    { value: ReasoningEffort.HIGH, label: 'High' },
+    { value: ReasoningEffort.XHIGH, label: 'Extra high' },
+    { value: ReasoningEffort.MAX, label: 'Max' },
   ]),
 });
 
@@ -90,6 +111,14 @@ export const PROVIDER_DEFINITIONS = Object.freeze([
       'meta-llama/llama-3.3-70b-instruct',
     ],
     defaultModel: 'openai/gpt-4o-mini',
+    requiresUrl: false,
+    capability: 'completion',
+  },
+  {
+    type: ProviderType.META_AI,
+    displayName: 'Meta AI',
+    models: ['muse-spark-1.3', 'muse-ember-1.1', 'muse-wonder-1.0'],
+    defaultModel: 'muse-spark-1.3',
     requiresUrl: false,
     capability: 'completion',
   },
@@ -173,6 +202,7 @@ export const PROVIDERS_KEY = 'pagetollm:llm:providers';
  * @property {string} token       API key / bearer token (may be empty for local).
  * @property {string} [url]       Base URL — required for custom and decision providers.
  * @property {string} [serviceTier] Optional provider service tier.
+ * @property {string} [reasoningEffort] Optional provider reasoning effort.
  * @property {number} [contextWindowTokens] Optional model context window.
  * @property {{summaries?: number, chat?: number, splitting?: number}} [temperatures] Optional
  *   per-task sampling temperatures. A task with no value omits the
@@ -234,7 +264,7 @@ export function sanitizeProvider(provider) {
 
 /**
  * @param {ProvidersState} state
- * @returns {{providers: Array<{id: string, name: string, type: string, model: string, url: string, serviceTier: string, contextWindowTokens: number, hasToken: boolean}>, activeId: string|null, splitterId: string|null, pageScanId: string|null}}
+ * @returns {{providers: Array<{id: string, name: string, type: string, model: string, url: string, serviceTier: string, reasoningEffort: string, contextWindowTokens: number, hasToken: boolean}>, activeId: string|null, splitterId: string|null, pageScanId: string|null}}
  */
 export function sanitizeProvidersState(state) {
   return {
@@ -299,7 +329,18 @@ export function normalizeProvider(input) {
     validateDecisionUrl(url, !!token);
   }
 
-  const serviceTier = normalizeServiceTier(type, input.serviceTier);
+  const serviceTier = normalizeAllowedOption(
+    SERVICE_TIER_DEFINITIONS,
+    type,
+    input.serviceTier,
+    'Service tier',
+  );
+  const reasoningEffort = normalizeAllowedOption(
+    REASONING_EFFORT_DEFINITIONS,
+    type,
+    input.reasoningEffort,
+    'Reasoning effort',
+  );
   const contextWindowTokens = normalizeContextWindowTokens(input.contextWindowTokens);
   const temperatures = isDecision ? undefined : normalizeProviderTemperatures(input.temperatures);
   const id = String(input.id || '').trim() || generateId();
@@ -312,6 +353,7 @@ export function normalizeProvider(input) {
     token,
     url: url || undefined,
     serviceTier,
+    reasoningEffort,
     contextWindowTokens,
     temperatures,
   };
@@ -332,14 +374,14 @@ function normalizeContextWindowTokens(value) {
   return parsed;
 }
 
-function normalizeServiceTier(type, value) {
-  const tier = String(value || '').trim();
-  if (!tier) return undefined;
-  const allowed = SERVICE_TIER_DEFINITIONS[type] || [];
-  if (!allowed.some((oneTier) => oneTier.value === tier)) {
-    throw new Error(`Service tier is not supported for provider type: ${type}`);
+function normalizeAllowedOption(definitions, type, value, label) {
+  const normalized = String(value || '').trim();
+  if (!normalized) return undefined;
+  const allowed = definitions[type] || [];
+  if (!allowed.some((option) => option.value === normalized)) {
+    throw new Error(`${label} is not supported for provider type: ${type}`);
   }
-  return tier;
+  return normalized;
 }
 
 function generateId() {
