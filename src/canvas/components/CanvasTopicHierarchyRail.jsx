@@ -6,21 +6,16 @@ import {
   getAdjustedHierarchyCards,
   getAdjustedTitleFontSize,
   getCardLabelHeight,
-  getFloatingSummaryFontSizes,
   getSummaryFontSizes,
   getTitleLineBudget,
 } from '../../utils/denseCardLayout.js';
-import { getZoomAdjustedTitleFontSize } from '../../domain/topicCards.js';
 import { getYouTubeTimestampLink, getYouTubeVideoId } from '../../utils/youtubeTimestamp.js';
 import { getCardEnterDelay } from '../../utils/cardEntrance.js';
 import YouTubeTimestampButton from '../../components/YouTubeTimestampButton.jsx';
+import CanvasCurrentTopicSummary from './CanvasCurrentTopicSummary.jsx';
 
 // Briefly animate late geometry changes without animating every zoom or level switch.
 const SETTLE_TRANSITION_MS = 320;
-
-function isElementVerticallyInBounds(elementRect, boundsRect) {
-  return elementRect.bottom > boundsRect.top && elementRect.top < boundsRect.bottom;
-}
 
 // Stable props let a hover re-render only the affected cards.
 const TopicCard = React.memo(function TopicCard({
@@ -317,150 +312,21 @@ const CanvasTopicHierarchyRailBody = React.memo(function CanvasTopicHierarchyRai
         : null,
     [currentTopicSummary, adjustedHierarchyCards],
   );
-  const hasCurrentTopicSummary = Boolean(currentTopicSummary);
-  const summaryTop = summaryAnchorCard ? summaryAnchorCard.top : 0;
-  // The floating summary scales with zoom, independent of its anchor's height cap.
-  const summaryFontSizes = React.useMemo(
-    () => getFloatingSummaryFontSizes(getZoomAdjustedTitleFontSize(scale)),
-    [scale],
-  );
+  const [summaryAnchorElement, setSummaryAnchorElement] = React.useState(null);
   const isYouTube = React.useMemo(() => Boolean(getYouTubeVideoId(sourceUrl)), [sourceUrl]);
-  const summaryYouTubeLink = React.useMemo(
-    () =>
-      isYouTube && currentTopicSummary
-        ? getYouTubeTimestampLink({
-            sourceUrl,
-            sentences,
-            sourceSentences: currentTopicSummary.sourceSentences,
-          })
-        : null,
-    [isYouTube, currentTopicSummary, sourceUrl, sentences],
-  );
-
-  // Publish summary height for the viewport clamp in modal.css.
-  const summaryRef = React.useRef(null);
-  const summaryAnchorCardRef = React.useRef(null);
-  const [isSummaryAnchorInView, setIsSummaryAnchorInView] = React.useState(true);
-  const setSummaryAnchorCardRef = React.useCallback((element) => {
-    summaryAnchorCardRef.current = element;
-  }, []);
-
-  // Panning bypasses React; watch canvas styles to hide offscreen summaries.
-  React.useLayoutEffect(() => {
-    const anchor = summaryAnchorCardRef.current;
-    const canvasArea = anchor?.closest('.canvas-area');
-    const canvasViewport = anchor?.closest('.canvas-viewport');
-    // Keep the summary visible while its anchor is briefly unavailable.
-    if (!summaryAnchorCard || !anchor || !canvasArea) {
-      setIsSummaryAnchorInView(true);
-      return undefined;
-    }
-
-    let frame = 0;
-    const updateVisibility = () => {
-      frame = 0;
-      const anchorRect = anchor.getBoundingClientRect();
-      const canvasRect = canvasArea.getBoundingClientRect();
-      const isInView = isElementVerticallyInBounds(anchorRect, canvasRect);
-      setIsSummaryAnchorInView((wasInView) => (wasInView === isInView ? wasInView : isInView));
-    };
-    const scheduleVisibilityUpdate = () => {
-      if (!frame) frame = window.requestAnimationFrame(updateVisibility);
-    };
-
-    updateVisibility();
-    const styleObserver =
-      canvasViewport && typeof window.MutationObserver !== 'undefined'
-        ? new window.MutationObserver(scheduleVisibilityUpdate)
-        : null;
-    styleObserver?.observe(canvasViewport, {
-      attributes: true,
-      attributeFilter: ['style', 'class'],
-    });
-
-    const resizeObserver =
-      typeof window.ResizeObserver !== 'undefined'
-        ? new window.ResizeObserver(scheduleVisibilityUpdate)
-        : null;
-    resizeObserver?.observe(canvasArea);
-    resizeObserver?.observe(anchor);
-    window.addEventListener('resize', scheduleVisibilityUpdate);
-
-    return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-      styleObserver?.disconnect();
-      resizeObserver?.disconnect();
-      window.removeEventListener('resize', scheduleVisibilityUpdate);
-    };
-  }, [summaryAnchorCard]);
-
-  React.useLayoutEffect(() => {
-    const el = summaryRef.current;
-    if (!el) return;
-    el.style.setProperty('--current-summary-height', `${el.offsetHeight}px`);
-    // `scale` is its own dep: it drives --current-summary-width, so text rewraps
-    // even once the font sizes saturate.
-  }, [
-    currentTopicSummary,
-    scale,
-    summaryFontSizes.kicker,
-    summaryFontSizes.title,
-    summaryFontSizes.text,
-  ]);
-
-  React.useEffect(() => {
-    if (!onCancelTopicSelection || (!selectedTopic && !hasCurrentTopicSummary)) {
-      return undefined;
-    }
-
-    const handleKeyDown = (event) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      onCancelTopicSelection();
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedTopic, hasCurrentTopicSummary, onCancelTopicSelection]);
 
   return (
     <>
-      {currentTopicSummary && isSummaryAnchorInView && (
-        <aside
-          ref={summaryRef}
-          className="canvas-topic-current-summary"
-          aria-label="Current topic summary"
-          style={{
-            // Placement is inline so the card stays pinned left of the rail even if
-            // modal.css lags the JS bundle (else it falls into flex flow over the rail).
-            position: 'absolute',
-            left: 0,
-            top: summaryTop,
-            '--current-summary-top': `${summaryTop}px`,
-            '--current-summary-kicker-font-size': `${summaryFontSizes.kicker}px`,
-            '--current-summary-title-font-size': `${summaryFontSizes.title}px`,
-            '--current-summary-text-font-size': `${summaryFontSizes.text}px`,
-            '--current-summary-youtube-font-size': `${summaryFontSizes.youtube}px`,
-          }}
-        >
-          <article className="canvas-summary-view__card is-active">
-            <header className="canvas-summary-view__card-header canvas-summary-view__card-header--stacked">
-              <div className="canvas-summary-view__card-title-block">
-                <span className="canvas-summary-view__card-kicker">Summary</span>
-                <span key={currentTopicSummary.key} className="canvas-summary-view__card-path">
-                  {currentTopicSummary.path}
-                </span>
-              </div>
-              <YouTubeTimestampButton link={summaryYouTubeLink} />
-            </header>
-            {currentTopicSummary.text && (
-              <p key={currentTopicSummary.key} className="canvas-summary-view__card-text">
-                {currentTopicSummary.text}
-              </p>
-            )}
-          </article>
-        </aside>
-      )}
+      <CanvasCurrentTopicSummary
+        currentTopicSummary={currentTopicSummary}
+        anchorCard={summaryAnchorCard}
+        anchorElement={summaryAnchorElement}
+        hasSelection={Boolean(selectedTopic)}
+        onCancelSelection={onCancelTopicSelection}
+        sentences={sentences}
+        sourceUrl={sourceUrl}
+        scale={scale}
+      />
       <aside
         className="canvas-topic-hierarchy"
         aria-label="Topic hierarchy"
@@ -500,7 +366,7 @@ const CanvasTopicHierarchyRailBody = React.memo(function CanvasTopicHierarchyRai
                   isYouTube={isYouTube}
                   sourceUrl={sourceUrl}
                   sentences={sentences}
-                  cardRef={summaryAnchorCard?.key === card.key ? setSummaryAnchorCardRef : null}
+                  cardRef={summaryAnchorCard?.key === card.key ? setSummaryAnchorElement : null}
                   onTopicEnter={onTopicEnter}
                   onTopicLeave={onTopicLeave}
                   onTopicClick={onTopicClick}

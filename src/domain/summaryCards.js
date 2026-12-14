@@ -89,7 +89,7 @@ export function buildSummaryCards(topicSummaryIndex) {
  *
  * @param {object} params
  * @param {boolean} params.showSummaryMode
- * @param {{cardKey?: string, path?: string}} params.activeTopic
+ * @param {{cardKey?: string, path?: string, startSentence?: number}} params.activeTopic
  * @param {Array} params.allSummaryCards
  * @returns {object|null}
  */
@@ -98,6 +98,12 @@ export function selectCurrentTopicSummary({ showSummaryMode, activeTopic, allSum
   const cards = Array.isArray(allSummaryCards) ? allSummaryCards : [];
   const card =
     (activeTopic.cardKey && cards.find((c) => c.key === activeTopic.cardKey)) ||
-    cards.find((c) => c.path === activeTopic.path);
+    cards.find(
+      (c) =>
+        c.path === activeTopic.path &&
+        (activeTopic.startSentence == null ||
+          c.startSentence === activeTopic.startSentence ||
+          c.sourceSentences?.includes(activeTopic.startSentence)),
+    );
   return card && card.text ? card : null;
 }

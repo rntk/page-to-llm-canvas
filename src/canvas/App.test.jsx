@@ -15,6 +15,8 @@ const state = vi.hoisted(() => ({
   canvasWrapElement: null,
   childProps: {},
   onVisualScaleChange: null,
+  sentenceMetrics: new Map(),
+  useRealTopicSelection: false,
   // Gate for the opening overlay; tests flip it to inspect the covered state.
   hasSettledLayout: true,
 }));
@@ -124,7 +126,7 @@ vi.mock('./hooks/useCanvasAlignment.js', () => ({
 }));
 vi.mock('./hooks/useSentenceMetrics.js', () => ({
   useSentenceMetrics: () => ({
-    sentenceMetrics: new Map(),
+    sentenceMetrics: state.sentenceMetrics,
     summaryMetricsState: new Map(),
     refreshSentenceRanges: mocks.refreshSentenceRanges,
     hasSettledLayout: state.hasSettledLayout,
@@ -152,23 +154,24 @@ vi.mock('./hooks/useCanvasTopicNavigation.js', () => ({
     handleShowSourceSentences: mocks.handleShowSourceSentences,
   }),
 }));
-vi.mock('./hooks/useTopicSelection.js', () => ({
-  useTopicSelection: () => ({
-    selectedTarget: { path: 'Topic', cardKey: 'Topic#0' },
-    hoveredTarget: null,
-    activeTarget: { path: 'Topic', cardKey: 'Topic#0' },
-    selectedLevel: 0,
-    setSelectedLevel: mocks.setSelectedLevel,
-    enterTopic: vi.fn(),
-    leaveTopic: vi.fn(),
-    toggleTopic: mocks.toggleTopic,
-    selectTopic: mocks.selectTopic,
-    clearSelection: mocks.clearSelection,
-  }),
-}));
-vi.mock('../domain/summaryCards.js', () => ({
-  selectCurrentTopicSummary: vi.fn(() => ({ key: 'Topic#0', text: 'Summary' })),
-}));
+vi.mock('./hooks/useTopicSelection.js', async (importOriginal) => {
+  const { useTopicSelection } = await importOriginal();
+  return {
+    useTopicSelection: () => {
+      const selection = useTopicSelection();
+      if (state.useRealTopicSelection) return selection;
+      return {
+        ...selection,
+        selectedTarget: { path: 'Topic', cardKey: 'Topic#0' },
+        activeTarget: { path: 'Topic', cardKey: 'Topic#0' },
+        setSelectedLevel: mocks.setSelectedLevel,
+        toggleTopic: mocks.toggleTopic,
+        selectTopic: mocks.selectTopic,
+        clearSelection: mocks.clearSelection,
+      };
+    },
+  };
+});
 vi.mock('../highlights/sentenceHighlight.js', () => ({
   buildSentenceDomRange: mocks.buildSentenceDomRange,
 }));
@@ -182,7 +185,7 @@ const doneView = {
   sentences: ['Sentence one.'],
   articleHtml: '<p>Sentence one.</p>',
   maxLevel: 1,
-  allSummaryCards: [{ key: 'Topic#0', path: 'Topic', startSentence: 1 }],
+  allSummaryCards: [{ key: 'Topic#0', path: 'Topic', startSentence: 1, text: 'Summary' }],
   summaryCards: [{ key: 'Topic#0', path: 'Topic', startSentence: 1 }],
   summariesDisabled: false,
   showSummaryMode: false,
@@ -269,6 +272,8 @@ describe('App composition behavior', () => {
     state.canvasWrapElement = { focus: mocks.canvasFocus, clientWidth: 800, clientHeight: 500 };
     state.childProps = {};
     state.onVisualScaleChange = null;
+    state.sentenceMetrics = new Map();
+    state.useRealTopicSelection = false;
     state.hasSettledLayout = true;
     // The shared viewport handle is stateful across tests; reset the members App writes to.
     Object.assign(viewportMock.live, { scale: 1, translate: { x: 3, y: 4 }, userMoved: false });
@@ -501,6 +506,55 @@ describe('App composition behavior', () => {
     expect(mocks.canvasFocus).toHaveBeenLastCalledWith({ preventScroll: true });
     expect(mocks.handlePointerDown).toHaveBeenCalled();
     await act(async () => root.unmount());
+  });
+
+  it('previews the histogram passage on hover and keeps it selected on click', async () => {
+    state.useRealTopicSelection = true;
+    state.vm = {
+      ...doneView,
+      topics: [{ name: 'Topic', sentences: [1, 3] }],
+      sentences: ['Sentence one.', 'Sentence two.', 'Sentence three.'],
+      allSummaryCards: [
+        { key: 'Topic#0#0', path: 'Topic', startSentence: 1, text: 'First passage summary' },
+        { key: 'Topic#0#1', path: 'Topic', startSentence: 3, text: 'Second passage summary' },
+      ],
+    };
+    state.sentenceMetrics = new Map([
+      [1, { top: 10, bottom: 30 }],
+      [3, { top: 50, bottom: 70 }],
+    ]);
+    const { container, root } = await renderApp();
+    await act(async () => state.childProps.controls.onToggleQueryMode());
+    const [firstBar, secondBar] = container.querySelectorAll('.canvas-query-histogram__row');
+    const canvas = container.querySelector('.canvas-area');
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 100 });
+    vi.spyOn(firstBar, 'getBoundingClientRect').mockReturnValue({ top: 10, bottom: 30 });
+    vi.spyOn(secondBar, 'getBoundingClientRect').mockReturnValue({ top: 50, bottom: 70 });
+    const summary = () => container.querySelector('[aria-label="Current topic summary"]');
+    const mouseEvent = (type) => new MouseEvent(type, { bubbles: true });
+
+    expect(summary()).toBeNull();
+    await act(async () => secondBar.dispatchEvent(mouseEvent('mouseover')));
+    expect(summary().textContent).toContain('Second passage summary');
+    expect(summary().style.top).toBe('50px');
+    await act(async () => secondBar.dispatchEvent(mouseEvent('mouseout')));
+    expect(summary()).toBeNull();
+
+    await act(async () => secondBar.click());
+    expect(mocks.zoomToTopic).toHaveBeenCalledWith(
+      'Topic',
+      expect.objectContaining({ startSentence: 3 }),
+    );
+    expect(summary().textContent).toContain('Second passage summary');
+    await act(async () => firstBar.dispatchEvent(mouseEvent('mouseover')));
+    expect(summary().textContent).toContain('First passage summary');
+    await act(async () => firstBar.dispatchEvent(mouseEvent('mouseout')));
+    expect(summary().textContent).toContain('Second passage summary');
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(summary()).toBeNull();
+
+    await act(async () => root.unmount());
+    container.remove();
   });
 
   it('paints chat highlights but only focuses a deliberately selected event', async () => {

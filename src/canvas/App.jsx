@@ -261,11 +261,10 @@ function CanvasApp({
 
   const handleCanvasPointerDown = useCallback(
     (e) => {
-      // Rail controls must not start a pan; the rail can't stop the event itself
-      // because its menus listen for outside pointerdowns on the document.
+      // Rail and histogram controls keep their native pointer behavior.
       if (
         e.target?.closest?.(
-          '.canvas-topic-hierarchy button, .canvas-topic-hierarchy a, .canvas-topic-hierarchy input, .canvas-topic-hierarchy select, .canvas-topic-hierarchy textarea',
+          '.canvas-topic-hierarchy button, .canvas-topic-hierarchy a, .canvas-topic-hierarchy input, .canvas-topic-hierarchy select, .canvas-topic-hierarchy textarea, .canvas-query-histogram button, .canvas-topic-current-summary a',
         )
       ) {
         return;
@@ -556,10 +555,11 @@ function CanvasApp({
       stopQuery();
       setShowQueryMode(false);
       setShowSummaryMode(true);
+      clearSelection();
       return;
     }
     setShowSummaryMode((v) => !v);
-  }, [captureAnchor, summariesDisabled, showQueryMode, stopQuery]);
+  }, [captureAnchor, clearSelection, summariesDisabled, showQueryMode, stopQuery]);
 
   const handleToggleQueryMode = useCallback(() => {
     // Summary mode swaps content; in article mode only a hidden hierarchy changes the rail gutter.
@@ -568,7 +568,14 @@ function CanvasApp({
     if (showQueryMode) stopQuery();
     setShowQueryMode(!showQueryMode);
     clearSelection();
-  }, [captureAnchor, clearSelection, showQueryMode, showSummaryMode, showTopicHierarchy, stopQuery]);
+  }, [
+    captureAnchor,
+    clearSelection,
+    showQueryMode,
+    showSummaryMode,
+    showTopicHierarchy,
+    stopQuery,
+  ]);
 
   const handleQueryBarEnter = useCallback(
     (bar) => enterTopic({ path: bar.path, cardKey: bar.key }),
@@ -682,9 +689,15 @@ function CanvasApp({
                     sentenceMetrics={sentenceMetrics}
                     width={railWidth}
                     activeKey={activeTarget?.cardKey ?? null}
+                    hasSelection={Boolean(selectedTarget)}
+                    allSummaryCards={summariesDisabled ? undefined : allSummaryCards}
+                    sentences={sentences}
+                    sourceUrl={record?.sourceUrl}
+                    scale={scale}
                     onEnter={handleQueryBarEnter}
                     onLeave={handleQueryBarLeave}
                     onSelect={handleQueryBarSelect}
+                    onCancelSelection={clearSelection}
                   />
                 )}
                 <CanvasTopicHierarchyRail
