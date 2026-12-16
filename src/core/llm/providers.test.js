@@ -744,4 +744,103 @@ describe('decision providers', () => {
     expect(changed.token).toBe('');
     expect((await mod.getProvidersState()).providers[0].type).toBe('llama_decision');
   });
+
+  it('defines Google Decisions API as a decision provider without a custom URL', () => {
+    const def = getProviderDefinition(ProviderType.GOOGLE_DECISION);
+    expect(def).toMatchObject({
+      type: 'google_decision',
+      displayName: 'Google Decisions API',
+      models: ['gemini-decision-2', 'gemini-decision-1'],
+      defaultModel: 'gemini-decision-2',
+      requiresUrl: false,
+      capability: 'decision',
+    });
+    expect(isDecisionProvider({ type: ProviderType.GOOGLE_DECISION })).toBe(true);
+    expect(isCompletionProvider({ type: ProviderType.GOOGLE_DECISION })).toBe(false);
+  });
+
+  it('normalizes Google Decisions API with a required model, no URL, and no sampling settings', () => {
+    const entry = normalizeProvider({
+      type: ProviderType.GOOGLE_DECISION,
+      name: 'Google Decisions',
+      model: 'gemini-decision-2',
+      token: 'AIza-secret',
+      url: 'https://previous-provider.example',
+      temperatures: { chat: '0.5' },
+    });
+    expect(entry).toMatchObject({
+      type: 'google_decision',
+      name: 'Google Decisions',
+      model: 'gemini-decision-2',
+      token: 'AIza-secret',
+      url: undefined,
+      temperatures: undefined,
+    });
+
+    expect(() =>
+      normalizeProvider({
+        type: ProviderType.GOOGLE_DECISION,
+        name: 'Google Decisions',
+        token: 'AIza-secret',
+      }),
+    ).toThrow(/model/);
+
+    expect(() =>
+      normalizeProvider({
+        type: ProviderType.GOOGLE_DECISION,
+        name: 'Google Decisions',
+        model: 'gemini-decision-2',
+        serviceTier: ServiceTier.FLEX,
+      }),
+    ).toThrow(/Service tier/);
+
+    expect(() =>
+      normalizeProvider({
+        type: ProviderType.GOOGLE_DECISION,
+        name: 'Google Decisions',
+        model: 'gemini-decision-2',
+        reasoningEffort: ReasoningEffort.MEDIUM,
+      }),
+    ).toThrow(/Reasoning effort/);
+  });
+
+  it('requires a Google Decisions key on creation and type changes and retains it on edits', async () => {
+    installFakeStorage();
+    const mod = await freshProviders();
+    const google = {
+      type: 'google_decision',
+      name: 'Google Decisions',
+      model: 'gemini-decision-2',
+    };
+    await expect(mod.saveProvider({ ...google, token: ' ' })).rejects.toThrow(/API key/);
+
+    const previous = await mod.saveProvider({
+      type: 'llama_decision',
+      name: 'Custom Decisions',
+      url: 'https://previous-provider.example',
+      token: 'previous-key',
+    });
+    const switched = { ...google, id: previous.id, url: previous.url };
+    await expect(mod.saveProvider(switched)).rejects.toThrow(/API key/);
+    expect((await mod.listProviders())[0]).toEqual(previous);
+
+    const saved = await mod.saveProvider({ ...switched, token: 'google-key' });
+    expect(saved.url).toBeUndefined();
+    const edited = await mod.saveProvider({ ...saved, name: 'Renamed', token: '' });
+    expect(edited.token).toBe('google-key');
+  });
+
+  it('assigns Google Decisions API to splitter/page scan roles and rejects it as active completion', async () => {
+    installFakeStorage();
+    const mod = await freshProviders();
+    const saved = await mod.saveProvider({
+      type: 'google_decision',
+      name: 'Google Decisions',
+      model: 'gemini-decision-2',
+      token: 'AIza-secret',
+    });
+    expect((await mod.setTopicSplitter(saved.id)).splitterId).toBe(saved.id);
+    expect((await mod.setPageScanProvider(saved.id)).pageScanId).toBe(saved.id);
+    await expect(mod.setActiveProvider(saved.id)).rejects.toThrow(/Decision providers/);
+  });
 });

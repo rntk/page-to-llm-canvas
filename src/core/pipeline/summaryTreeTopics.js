@@ -120,7 +120,7 @@ export function decodeAssignment(raw, local, existing, maxNew) {
 export function decodeTitles(raw, allowSingleGroup = false) {
   const entries = extractObject(raw)?.topics;
   if (!Array.isArray(entries)) return null;
-  const topics = {};
+  const topics = Object.create(null);
   const seen = new Set([OTHER_TITLE.toLowerCase()]);
   for (const entry of entries) {
     const title = cleanTitle(entry?.title);
@@ -184,6 +184,7 @@ export function orderGroups(topics, leftover, ids, allowSingleGroup = false) {
  */
 async function judgeAssign({ judge, nodes, ids, path, proposed }) {
   const titles = Object.keys(proposed);
+  const singleTopic = titles.length === 1;
   const state = { path, topics: proposed };
   const requests = [];
   for (let start = 0; start < ids.length; start += ASSIGN_PASSAGES) {
@@ -191,7 +192,7 @@ async function judgeAssign({ judge, nodes, ids, path, proposed }) {
     ids.slice(start, start + ASSIGN_PASSAGES).forEach((id, index) => {
       const text = digest(nodes, id);
       questions[`fits_${index}`] = topicFitsQuestion(text);
-      questions[`topic_${index}`] = topicChoiceQuestion(text, path, proposed);
+      if (!singleTopic) questions[`topic_${index}`] = topicChoiceQuestion(text, path, proposed);
     });
     requests.push([state, questions]);
   }
@@ -203,7 +204,12 @@ async function judgeAssign({ judge, nodes, ids, path, proposed }) {
     const item = answers[Math.floor(position / ASSIGN_PASSAGES)];
     const index = position % ASSIGN_PASSAGES;
     const fits = yesProbability(item, `fits_${index}`);
-    const title = fits !== null && fits < NO ? null : chosenOption(item, `topic_${index}`, titles);
+    let title = null;
+    if (singleTopic) {
+      if (fits !== null && fits >= NO) title = titles[0];
+    } else if (fits === null || fits >= NO) {
+      title = chosenOption(item, `topic_${index}`, titles);
+    }
     if (!title) leftover.push(id);
     else {
       if (!topics.has(title)) topics.set(title, []);

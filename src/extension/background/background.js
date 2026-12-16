@@ -28,7 +28,7 @@ import {
   isSummaryCheckpointRevisionCurrent,
 } from './pipeline/orchestrator.js';
 import { callLLMDirectWithRetry, callLLMWithRetry } from '../../core/llm/llm.js';
-import { DecisionClient } from '../../core/llm/decisionClient.js';
+import { createDecisionClient } from '../../core/llm/decisionClient.js';
 import { createAdjustableLimiter } from '../../core/llm/concurrency.js';
 import {
   clearLlmMetrics,
@@ -172,8 +172,7 @@ const pipelineRunner = createPipelineRunner({
   providerRepository: { getActiveProvider, getDecisionProvider },
   llm: {
     callLLMWithRetry,
-    createDecisionClient: ({ url, token, model }) =>
-      new DecisionClient({ baseUrl: url, apiKey: token, model }),
+    createDecisionClient,
   },
   // The limiter starts at the same default used by setting normalization.
   limiterFactory: () => providerLimiter,
@@ -360,8 +359,7 @@ const chatService = createChatCompletionService({
 // heartbeat, but go to the selected decision provider.
 const decisionService = createProjectChatDecisionService({
   getPageScanProvider,
-  createDecisionClient: ({ url, token, model }) =>
-    new DecisionClient({ baseUrl: url, apiKey: token, model }),
+  createDecisionClient,
   limit: async (task, signal) => {
     await seedProviderLimiter();
     return providerLimiter.run(task, signal, { priority: true });
@@ -375,8 +373,7 @@ const decisionService = createProjectChatDecisionService({
 // provider, falling back to the topic splitter's decision provider.
 const canvasQueryDecisionService = createProjectChatDecisionService({
   getPageScanProvider: async () => (await getPageScanProvider()) ?? (await getDecisionProvider()),
-  createDecisionClient: ({ url, token, model }) =>
-    new DecisionClient({ baseUrl: url, apiKey: token, model }),
+  createDecisionClient,
   limit: async (task, signal) => {
     await seedProviderLimiter();
     return providerLimiter.run(task, signal, { priority: true });

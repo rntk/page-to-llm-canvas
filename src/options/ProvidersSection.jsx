@@ -83,6 +83,7 @@ export function ProvidersSection() {
   const def = getProviderDefinition(form.type);
   const requiresUrl = !!def?.requiresUrl;
   const isDecision = def?.capability === 'decision';
+  const isModelOptional = !!def?.modelOptional;
   const decisionProviders = providers.filter(isDecisionProvider);
   const serviceTiers = SERVICE_TIER_DEFINITIONS[form.type] || [];
   const reasoningEfforts = REASONING_EFFORT_DEFINITIONS[form.type] || [];
@@ -371,14 +372,14 @@ export function ProvidersSection() {
           </div>
 
           <div className="field">
-            <label htmlFor="provider-model">Model{isDecision ? ' (optional)' : ''}</label>
+            <label htmlFor="provider-model">Model{isModelOptional ? ' (optional)' : ''}</label>
             <input
               id="provider-model"
               type="text"
               list="provider-model-options"
               value={form.model}
               onChange={setField('model')}
-              placeholder={isDecision ? 'Server default' : def?.defaultModel || 'model id'}
+              placeholder={isModelOptional ? 'Server default' : def?.defaultModel || 'model id'}
             />
             <datalist id="provider-model-options">
               {(def?.models || []).map((model) => (
@@ -412,7 +413,13 @@ export function ProvidersSection() {
               value={form.token}
               onChange={setField('token')}
               placeholder={
-                requiresUrl ? 'optional' : form.type === ProviderType.META_AI ? 'LLM_...' : 'sk-...'
+                requiresUrl
+                  ? 'optional'
+                  : form.type === ProviderType.META_AI
+                    ? 'LLM_...'
+                    : form.type === ProviderType.GOOGLE_DECISION
+                      ? 'AIza...'
+                      : 'sk-...'
               }
               aria-describedby="provider-token-note"
               autoComplete="off"
@@ -442,6 +449,14 @@ export function ProvidersSection() {
                   boundaries. This API cannot generate pipeline summaries or chat replies.
                 </div>
               ) : null}
+            </div>
+          ) : isDecision ? (
+            <div className="field full">
+              <div className="note">
+                Uses the Gemini Developer API (v1beta) Decisions endpoint. Select it as the topic
+                splitter or project chat page scan provider. This API cannot generate pipeline
+                summaries or chat replies.
+              </div>
             </div>
           ) : null}
 

@@ -520,4 +520,78 @@ describe('Meta AI provider form and table', () => {
       cleanup();
     }
   });
+
+  it('shows Google Decisions API settings with default model, AIza placeholder, and no URL or temperatures', async () => {
+    listProviders.mockResolvedValue({ providers: [], activeId: null, error: null });
+    sendMessage.mockResolvedValue({ ok: true });
+    const { container, mount, cleanup } = renderSection();
+    try {
+      await mount();
+      await openAddForm(container);
+      await act(async () => {
+        const select = container.querySelector('#provider-type');
+        select.value = 'google_decision';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(container.querySelector('#provider-model').value).toBe('gemini-decision-2');
+      expect(
+        Array.from(container.querySelectorAll('#provider-model-options option')).map(
+          (option) => option.value,
+        ),
+      ).toEqual(['gemini-decision-2', 'gemini-decision-1']);
+      expect(container.querySelector('label[for="provider-model"]').textContent).toBe('Model');
+      expect(container.querySelector('#provider-token').placeholder).toBe('AIza...');
+      expect(container.querySelector('#provider-url')).toBeNull();
+      expect(container.querySelector('#provider-temperature-chat')).toBeNull();
+      expect(container.textContent).toContain('Gemini Developer API (v1beta) Decisions endpoint');
+      expect(container.textContent).toContain('cannot generate pipeline summaries or chat replies');
+
+      await act(async () => submitForm(container));
+      expect(sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'saveProvider',
+          provider: expect.objectContaining({
+            type: 'google_decision',
+            model: 'gemini-decision-2',
+          }),
+        }),
+      );
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('includes Google Decisions API in splitter and page scan selectors without an active radio', async () => {
+    listProviders.mockResolvedValue({
+      providers: [
+        {
+          id: 'g-dec',
+          name: 'Gemini Decisions',
+          type: 'google_decision',
+          model: 'gemini-decision-2',
+          hasToken: true,
+        },
+        { id: 'completion', name: 'Completion', type: 'openai', model: 'gpt-4o' },
+      ],
+      activeId: 'completion',
+      splitterId: null,
+      pageScanId: null,
+      error: null,
+    });
+    const { container, mount, cleanup } = renderSection();
+    try {
+      await mount();
+      expect(container.querySelector('[aria-label="Set Gemini Decisions active"]')).toBeNull();
+      expect(container.querySelector('[aria-label="Set Completion active"]')).not.toBeNull();
+      expect(container.textContent).toContain('Google Decisions API');
+      expect(
+        Array.from(container.querySelector('#topic-splitter').options).map((o) => o.textContent),
+      ).toEqual(['Completion LLM', 'Gemini Decisions']);
+      expect(
+        Array.from(container.querySelector('#page-scan-provider').options).map((o) => o.textContent),
+      ).toEqual(['Completion LLM', 'Gemini Decisions']);
+    } finally {
+      cleanup();
+    }
+  });
 });

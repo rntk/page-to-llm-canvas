@@ -1,9 +1,47 @@
 import { describe, expect, it, vi } from 'vitest';
 import { addNode, PASSAGE } from './summaryTreeModel.js';
-import { buildTopics, placeTopics } from './summaryTreeTopics.js';
+import { buildTopics, decodeTitles, placeTopics } from './summaryTreeTopics.js';
 import { createSummaryTreeLlm } from './summaryTreeRequests.js';
 
 describe('topic tree construction', () => {
+  it('preserves a reserved topic title in the proposal', () => {
+    const proposed = decodeTitles('{"topics":[{"title":"__proto__"}]}', true);
+    expect(Object.keys(proposed)).toEqual(['__proto__']);
+    expect(proposed['__proto__']).toBe('__proto__');
+  });
+
+  it('assigns passages to a single proposed topic using only fit questions', async () => {
+    const nodes = {};
+    const ids = [1, 2, 3].map((n) => addNode(nodes, PASSAGE, `P${n}`, [], { sentences: [n] }));
+    const askDecoded = vi.fn(async (_prompt, decode) =>
+      decode('{"topics":[{"title":"Shared topic","description":"The shared subject"}]}'),
+    );
+    const askMany = vi
+      .fn()
+      .mockResolvedValue([
+        { fits_0: { probabilities: { yes: 0.9 } }, fits_1: { probabilities: { yes: 0.1 } } },
+      ]);
+
+    const root = await buildTopics({
+      nodes,
+      passageIds: ids,
+      rootTitle: 'Project',
+      llm: { askDecoded },
+      judge: { active: true, askMany },
+      groupSmallRoot: true,
+    });
+
+    const [requests] = askMany.mock.calls[0];
+    expect(requests).toHaveLength(1);
+    const [, questions] = requests[0];
+    expect(Object.keys(questions)).toEqual(['fits_0', 'fits_1', 'fits_2']);
+    const branches = nodes[root].children.map((id) => nodes[id]);
+    expect(branches.map(({ title, children }) => [title, children])).toEqual([
+      ['Shared topic', [ids[0]]],
+      ['Other', ids.slice(1)],
+    ]);
+  });
+
   it('keeps a small set of passages directly under the root without a model request', async () => {
     const nodes = {};
     const ids = [1, 2].map((n) => addNode(nodes, PASSAGE, `P${n}`, [], { sentences: [n] }));

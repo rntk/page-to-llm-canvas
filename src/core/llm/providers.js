@@ -21,6 +21,7 @@ export const ProviderType = Object.freeze({
   META_AI: 'meta_ai',
   OPENAI_COMP: 'openai_comp',
   LLAMA_DECISION: 'llama_decision',
+  GOOGLE_DECISION: 'google_decision',
 });
 
 export const PROVIDER_TYPES = Object.freeze(Object.values(ProviderType));
@@ -72,7 +73,7 @@ export const REASONING_EFFORT_DEFINITIONS = Object.freeze({
 /**
  * Default model suggestions per provider type, seeding the options-page dropdowns.
  * `capability` is 'completion' (generated text) or 'decision' (structured answers only).
- * @type {ReadonlyArray<{type: string, displayName: string, models: string[], defaultModel: string, requiresUrl: boolean, capability: 'completion'|'decision'}>}
+ * @type {ReadonlyArray<{type: string, displayName: string, models: string[], defaultModel: string, requiresUrl: boolean, capability: 'completion'|'decision', modelOptional?: boolean}>}
  */
 export const PROVIDER_DEFINITIONS = Object.freeze([
   {
@@ -128,6 +129,15 @@ export const PROVIDER_DEFINITIONS = Object.freeze([
     models: [],
     defaultModel: '',
     requiresUrl: true,
+    capability: 'decision',
+    modelOptional: true,
+  },
+  {
+    type: ProviderType.GOOGLE_DECISION,
+    displayName: 'Google Decisions API',
+    models: ['gemini-decision-2', 'gemini-decision-1'],
+    defaultModel: 'gemini-decision-2',
+    requiresUrl: false,
     capability: 'decision',
   },
   {
@@ -315,16 +325,17 @@ export function normalizeProvider(input) {
   }
   const name = String(input.name || '').trim();
   if (!name) throw new Error('Provider name is required');
-  const isDecision = isDecisionProvider({ type });
+  const def = getProviderDefinition(type);
+  const isDecision = def?.capability === 'decision';
   const model = String(input.model || '').trim();
-  if (!model && !isDecision) throw new Error('Provider model is required');
+  if (!model && !def?.modelOptional) throw new Error('Provider model is required');
 
-  const url = String(input.url || '').trim();
+  const url = type === ProviderType.GOOGLE_DECISION ? '' : String(input.url || '').trim();
   const token = String(input.token || '').trim();
   if (type === ProviderType.OPENAI_COMP && !url) {
     throw new Error('A base URL is required for OpenAI-compatible providers');
   }
-  if (isDecision) {
+  if (isDecision && def?.requiresUrl) {
     if (!url) throw new Error('A base URL is required for decision providers');
     validateDecisionUrl(url, !!token);
   }
@@ -401,9 +412,7 @@ export async function saveProvider(input) {
     const { state } = document;
     const existingIndex = state.providers.findIndex((p) => p.id === entry.id);
     const isNew = existingIndex === -1;
-    if (isNew) {
-      state.providers.push(entry);
-    } else {
+    if (!isNew) {
       const existing = state.providers[existingIndex];
       const customUrlChanged =
         getProviderDefinition(entry.type)?.requiresUrl &&
@@ -411,8 +420,15 @@ export async function saveProvider(input) {
       if (!entry.token && existing.type === entry.type && !customUrlChanged) {
         entry.token = existing.token || '';
       }
-      state.providers[existingIndex] = entry;
     }
+    if (
+      entry.type === ProviderType.GOOGLE_DECISION &&
+      (typeof entry.token !== 'string' || !entry.token.trim())
+    ) {
+      throw new Error('Google Decisions API requires an API key');
+    }
+    if (isNew) state.providers.push(entry);
+    else state.providers[existingIndex] = entry;
     // A non-decision entry can no longer be the splitter or page scanner.
     if (state.splitterId === entry.id && !isDecisionProvider(entry)) state.splitterId = null;
     if (state.pageScanId === entry.id && !isDecisionProvider(entry)) state.pageScanId = null;
