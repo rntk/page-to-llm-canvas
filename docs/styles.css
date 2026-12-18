@@ -373,44 +373,47 @@ code {
   min-width: 0;
 }
 
+/* Segmented control: reads as page UI, clearly separate from the media frame */
 .media-tabs {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  margin-bottom: 12px;
-  border: 1px solid var(--ink);
-  border-bottom: 0;
+  gap: 2px;
+  margin-bottom: 16px;
+  padding: 3px;
+  background: var(--surface-highest);
+  border-radius: 999px;
 }
 
 .media-tab {
-  padding: 9px 13px;
-  background: var(--surface);
+  padding: 6px 14px;
+  background: transparent;
   border: 0;
-  border-right: 1px solid var(--ink);
-  border-bottom: 1px solid var(--ink);
+  border-radius: 999px;
   color: var(--on-surface-muted);
   cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-family: var(--font-data);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
   transition: var(--transition-fast);
 }
 
-.media-tab:hover,
-.media-tab:focus-visible {
-  background: var(--surface-highest);
+.media-tab:hover {
   color: var(--ink);
 }
 
 .media-tab:focus-visible {
+  color: var(--ink);
   outline: 2px solid var(--accent);
-  outline-offset: -3px;
+  outline-offset: 1px;
 }
 
 .media-tab.is-active {
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 12%),
+    0 0 0 1px rgb(0 0 0 / 6%);
+  color: var(--ink);
 }
 
 .media-panel[hidden] {
