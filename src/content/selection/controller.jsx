@@ -17,6 +17,7 @@ import {
   untrackMountedSurface,
   registerThemedSurface,
 } from '../shared/surfacePreferences.js';
+import { adoptBlockedStyles } from '../../shared/dom/blockedStyles.js';
 import { createLogger } from '../../shared/runtime/log.js';
 
 const log = createLogger();
@@ -56,6 +57,7 @@ export function createSelectionController({
   runtimeMessenger = browserRuntimeMessenger,
   dialogs = defaultDialogs,
   findBlocks = findTextBlocks,
+  getPageUrl = () => contentWindow.location.href,
   onDestroy,
 } = {}) {
   if (!contentDocument?.body) return { destroy() {} };
@@ -88,6 +90,7 @@ export function createSelectionController({
   const toolbarMount = document.createElement('div');
   selectionToolbarShadowRoot.appendChild(toolbarMount);
   document.body.appendChild(selectionToolbar);
+  adoptBlockedStyles(style, selectionToolbarShadowRoot);
   selectionToolbarRoot = rootFactory(toolbarMount);
   if (import.meta.env.MODE === 'test') {
     window.__pagetollmTestSelectionToolbarRoot = selectionToolbarShadowRoot;
@@ -265,7 +268,7 @@ export function createSelectionController({
       });
       if (destroyed) return;
 
-      const sourceUrl = window.location.href;
+      const sourceUrl = getPageUrl();
       const els = selectedElements.map(({ el }) => el);
       const capture = buildCapture(els, window);
       const selectors = capture.elements.map(buildCssPath);

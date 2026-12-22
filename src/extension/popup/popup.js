@@ -3,7 +3,14 @@ import { createLogger } from '../../shared/runtime/log.js';
 import { getYouTubeVideoId } from '../../utils/youtubeTimestamp.js';
 import { safeFilenamePart } from '../../utils/safeFilenamePart.js';
 import { sendRuntimeMessage, sendTabMessage } from '../../utils/runtimeMessages.js';
+import {
+  buildReaderUrl,
+  normalizePdfSource,
+  READER_PAGE_PATH,
+  resolveReaderSource,
+} from '../../shared/runtime/readerPage.js';
 import { MSG } from '../../shared/runtime/messages.js';
+import { loadProviderReadinessState } from '../../shared/runtime/providerReadiness.js';
 import {
   applyPipelineFailures,
   isInFlightPipelineStatus,
@@ -16,9 +23,15 @@ import {
   STALE_ACTION_MESSAGE,
 } from '../../shared/runtime/actionResponses.js';
 
+export {
+  providerConfigurationMessage,
+  providerReadinessState,
+} from '../../shared/runtime/providerReadiness.js';
+
 const log = createLogger('popup:');
 
 const pickBtn = document.getElementById('pick-btn');
+const pickHintEl = document.getElementById('pick-hint');
 const refreshBtn = document.getElementById('refresh-btn');
 const themeBtn = document.getElementById('theme-btn');
 const optionsLink = document.getElementById('open-options');
@@ -34,15 +47,11 @@ const RECORD_INDEX_STORAGE_KEY = 'pagetollm:index';
 const RECORD_STORAGE_PREFIX = 'pagetollm:rec:';
 const PIPELINE_FAILURE_STORAGE_KEY = 'pagetollm:pipeline-failure-breakers';
 
-const NO_LLM_PROVIDER_MESSAGE =
-  'No LLM provider configured. Add one in Options before picking blocks so PageToLLM can process the selected data.';
-
-const NO_ACTIVE_LLM_PROVIDER_MESSAGE =
-  'No active LLM provider selected. Choose an active provider in Options before picking blocks.';
-
 let activeTab = null;
 let activeHostname = '';
 let activePageUrl = '';
+// URL of the PDF shown by the browser's own viewer in the active tab, or ''.
+let activePdfUrl = '';
 let providerReady = false;
 let refreshRequestId = 0;
 let storageRefreshTimer = null;
@@ -50,6 +59,59 @@ let lastRenderedRecordsSignature = '';
 // Kept apart so a successful refresh cannot wipe the result of a failed action.
 let actionError = '';
 let loadError = '';
+
+const pickLabel = pickBtn?.textContent ?? '';
+const pickTitle = pickBtn?.title ?? '';
+const pickHint = pickHintEl?.textContent ?? '';
+
+function readerPageUrl() {
+  return chrome.runtime.getURL?.(READER_PAGE_PATH) || '';
+}
+
+/**
+ * Whether a tab shows a PDF in the browser's viewer. The page's content type
+ * decides; the URL is only a fallback for viewers that content scripts cannot
+ * reach, since sites also serve HTML under `.pdf` addresses.
+ *
+ * @param {{id?: number, url?: string}} tab
+ * @returns {Promise<string>} The PDF's URL, or ''.
+ */
+export async function findPdfUrl(tab) {
+  const url = normalizePdfSource(tab?.url);
+  if (!url || !tab.id) return '';
+  try {
+    const info = await sendTabMessage(tab.id, { action: 'getPageInfo' });
+    if (info?.contentType) return info.contentType === 'application/pdf' ? url : '';
+  } catch (_) {
+    /* no content script in this tab */
+  }
+  return /\.pdf$/i.test(new URL(url).pathname) ? url : '';
+}
+
+function applyActivePdf(url) {
+  activePdfUrl = url;
+  pickBtn.textContent = url ? 'Open PDF in Reader' : pickLabel;
+  pickBtn.title = url
+    ? 'Open the text of this PDF in a tab where blocks can be picked.'
+    : pickTitle;
+  if (pickHintEl) {
+    pickHintEl.textContent = url ? 'Shows the PDF as a text page you can analyze.' : pickHint;
+  }
+  pickBtn.disabled = !url && !providerReady;
+}
+
+async function openReader(target) {
+  try {
+    await chrome.tabs.create({
+      url: buildReaderUrl(readerPageUrl(), { src: activePdfUrl, ...target }),
+      ...(Number.isInteger(activeTab?.index) ? { index: activeTab.index + 1 } : {}),
+    });
+    window.close();
+  } catch (err) {
+    setActionError('Unable to open the PDF reader.');
+    log.error('open reader failed', err);
+  }
+}
 
 export async function getActiveTab() {
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -119,32 +181,6 @@ export function formatDate(ms) {
   } catch (_) {
     return '';
   }
-}
-
-export function providerConfigurationMessage(state) {
-  const providers = Array.isArray(state && state.providers) ? state.providers : [];
-  if (providers.length === 0) return NO_LLM_PROVIDER_MESSAGE;
-  if (!state || !state.activeId) return NO_ACTIVE_LLM_PROVIDER_MESSAGE;
-  return '';
-}
-
-export function providerReadinessState(response, error) {
-  if (error) {
-    return {
-      ready: false,
-      disabled: true,
-      error: `${error.message || 'Unable to load LLM provider settings'}. Open Options and check your LLM provider configuration.`,
-    };
-  }
-  if (!response || !response.ok) {
-    return {
-      ready: false,
-      disabled: true,
-      error: `${responseErrorMessage(response, 'Unable to load LLM provider settings')}. Open Options and check your LLM provider configuration.`,
-    };
-  }
-  const message = providerConfigurationMessage(response);
-  return { ready: !message, disabled: Boolean(message), error: message };
 }
 
 export function getRecordActions(record) {
@@ -365,6 +401,10 @@ function openOptionsPage(hash = '') {
 async function openRecordView(key, mode, rail) {
   if (!activeTab || !activeTab.id) return;
   setActionError('');
+  if (activePdfUrl) {
+    await openReader({ key, mode });
+    return;
+  }
   try {
     const message = { action: 'openRecordView', key, mode };
     if (rail) message.rail = rail;
@@ -641,16 +681,9 @@ async function refreshProviderReadiness() {
 
 function applyProviderReadinessState(state) {
   providerReady = state.ready;
-  pickBtn.disabled = state.disabled;
+  // Reading a PDF needs no provider; the reader's own picks do.
+  pickBtn.disabled = state.disabled && !activePdfUrl;
   setLoadError(state.error);
-}
-
-async function loadProviderReadinessState() {
-  try {
-    return providerReadinessState(await sendRuntimeMessage({ type: MSG.listProviders }));
-  } catch (err) {
-    return providerReadinessState(null, err);
-  }
 }
 
 async function refreshRecords({ showLoading = false, forceRender = false } = {}) {
@@ -669,10 +702,15 @@ async function refreshRecords({ showLoading = false, forceRender = false } = {})
     if (requestId !== refreshRequestId) return;
 
     activeTab = nextActiveTab;
-    activePageUrl = normalizePageUrl(activeTab && activeTab.url);
-    activeHostname = hostnameFromUrl(activeTab && activeTab.url);
+    const pageUrl = resolveReaderSource(activeTab?.url, readerPageUrl());
+    activePageUrl = normalizePageUrl(pageUrl);
+    activeHostname = hostnameFromUrl(pageUrl);
     hostEl.textContent = activeHostname || 'Current page';
-    hostEl.title = activeTab && activeTab.url ? activeTab.url : '';
+    hostEl.title = pageUrl;
+    // Not awaited: a tab that never answers must not hold up the records.
+    void findPdfUrl(activeTab).then((url) => {
+      if (requestId === refreshRequestId) applyActivePdf(url);
+    });
 
     const [, recordsResult, providerResult] = await resultsPromise;
     if (requestId !== refreshRequestId) return;
@@ -699,6 +737,10 @@ pickBtn.addEventListener('click', async () => {
   // Resolve into a local, not module-scoped `activeTab`: refreshRecords() owns
   // that (guarded by `refreshRequestId`), and a racing click would clobber it.
   setActionError('');
+  if (activePdfUrl) {
+    await openReader();
+    return;
+  }
   try {
     const tab = activeTab || (await getActiveTab());
     if (!tab || !tab.id) {

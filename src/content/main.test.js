@@ -885,3 +885,21 @@ describe('content script main.jsx', () => {
     video.remove();
   });
 });
+
+it('keeps the reader canvas open and explains why topic navigation is unavailable', async () => {
+  const { startContentHost } = await import('./contentHost.js');
+  const reason = 'The PDF is still loading.';
+  const host = startContentHost({ getUnavailableReason: () => reason });
+  await host.openRecordView('wait-key', 'canvas');
+  const iframe = document.getElementById('pagetollm-canvas-iframe');
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      data: { type: 'pagetollm-scroll-to-topic-sentences', key: 'wait-key' },
+      source: iframe.contentWindow,
+      origin: new URL(chrome.runtime.getURL('')).origin,
+    }),
+  );
+  expect(globalThis.alert).toHaveBeenCalledWith(reason);
+  expect(document.getElementById('pagetollm-canvas-iframe')).toBe(iframe);
+  iframe.remove();
+});

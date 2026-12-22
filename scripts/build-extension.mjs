@@ -16,13 +16,25 @@ const STATIC_ASSETS = [
   { source: 'src/extension/styles/popup.css', output: 'popup.css' },
   { source: 'src/extension/styles/options.css', output: 'options.css' },
   { source: 'src/extension/styles/project.css', output: 'project.css' },
+  { source: 'src/extension/styles/reader.css', output: 'reader.css' },
   { source: 'src/extension/pages/popup.html', output: 'popup.html' },
   { source: 'src/extension/pages/options.html', output: 'options.html' },
   { source: 'src/extension/pages/modal.html', output: 'modal.html' },
   { source: 'src/extension/pages/project.html', output: 'project.html' },
+  { source: 'src/extension/pages/reader.html', output: 'reader.html' },
+  // The legacy build covers the older browsers the extension supports.
+  { source: 'node_modules/pdfjs-dist/legacy/build/pdf.min.mjs', output: 'pdfjs/pdf.min.mjs' },
+  {
+    source: 'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs',
+    output: 'pdfjs/pdf.worker.min.mjs',
+  },
+  { source: 'node_modules/pdfjs-dist/LICENSE', output: 'pdfjs/LICENSE' },
 ];
 
-const STATIC_DIRS = [{ source: 'icons', output: 'icons' }];
+const STATIC_DIRS = [
+  { source: 'icons', output: 'icons' },
+  { source: 'node_modules/pdfjs-dist/cmaps', output: 'pdfjs/cmaps' },
+];
 
 function copyFileIfExists(src, dest) {
   if (!fs.existsSync(src)) return;
@@ -144,6 +156,11 @@ const entries = [
   {
     name: 'project',
     input: path.join(root, 'src/project/main.jsx'),
+    emptyOutDir: false,
+  },
+  {
+    name: 'reader',
+    input: path.join(root, 'src/reader/main.js'),
     emptyOutDir: false,
   },
   {

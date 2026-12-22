@@ -122,6 +122,68 @@ describe('popup refresh integration', () => {
     },
   );
 
+  describe('PDF tabs', () => {
+    const PDF_URL = 'https://old.example/article';
+    const READER = 'chrome-extension://abc/reader.html';
+
+    function installPdfTab({ url = PDF_URL, contentType, unreachable = false } = {}) {
+      chrome.runtime.getURL.mockImplementation((path) => `chrome-extension://abc/${path}`);
+      chrome.tabs.create = vi.fn(async () => ({}));
+      chrome.tabs.query.mockResolvedValue([{ id: 1, index: 4, url }]);
+      chrome.tabs.sendMessage.mockImplementation((_tabId, _message, callback) => {
+        if (unreachable) chrome.runtime.lastError = { message: 'no receiver' };
+        callback(unreachable ? undefined : { status: 'ok', contentType });
+        chrome.runtime.lastError = null;
+      });
+      vi.spyOn(window, 'close').mockImplementation(() => {});
+    }
+
+    it('opens the reader for picks and saved views', async () => {
+      installPdfTab({ contentType: 'application/pdf' });
+      await import('./popup.js');
+      await waitForText('pick-btn', 'Open PDF in Reader');
+      document.getElementById('pick-btn').click();
+      await vi.waitFor(() =>
+        expect(chrome.tabs.create).toHaveBeenCalledWith({
+          url: `${READER}?src=${encodeURIComponent(PDF_URL)}`,
+          index: 5,
+        }),
+      );
+      await vi.waitFor(() => expect(document.querySelectorAll('#records .record')).toHaveLength(1));
+      [...document.querySelectorAll('#records button')]
+        .find((button) => button.textContent === 'Topics')
+        .click();
+      await vi.waitFor(() =>
+        expect(chrome.tabs.create).toHaveBeenLastCalledWith({
+          url: `${READER}?src=${encodeURIComponent(PDF_URL)}&key=old-record&mode=topics`,
+          index: 5,
+        }),
+      );
+    });
+
+    it('trusts the content type over the address, which is only a fallback', async () => {
+      installPdfTab({ url: 'https://old.example/a.pdf', contentType: 'text/html' });
+      const { findPdfUrl } = await import('./popup.js');
+      const tab = { id: 1, url: 'https://old.example/a.pdf#page=2' };
+      expect(await findPdfUrl(tab)).toBe('');
+      installPdfTab({ unreachable: true });
+      expect(await findPdfUrl(tab)).toBe('https://old.example/a.pdf');
+      expect(await findPdfUrl({ id: 1, url: PDF_URL })).toBe('');
+      expect(await findPdfUrl({ id: 1, url: 'chrome://newtab/' })).toBe('');
+    });
+
+    it('lists the records of the PDF a reader tab shows', async () => {
+      installPdfTab({
+        url: `${READER}?src=${encodeURIComponent(PDF_URL)}`,
+        contentType: 'text/html',
+      });
+      await import('./popup.js');
+      await vi.waitFor(() => expect(document.querySelectorAll('#records .record')).toHaveLength(1));
+      expect(document.getElementById('active-host').textContent).toBe('old.example');
+      expect(document.getElementById('pick-btn').textContent).not.toBe('Open PDF in Reader');
+    });
+  });
+
   it('restores focus after a non-confirming action fails', async () => {
     chrome.tabs.query.mockResolvedValue([{ id: 1, url: records[0].sourceUrl }]);
     const defaultSendMessage = chrome.runtime.sendMessage.getMockImplementation();
@@ -492,6 +554,7 @@ describe('popup refresh integration', () => {
       await waitForText('error', exportError);
 
       providers = [];
+      chrome.tabs.sendMessage.mockClear();
       document.getElementById('pick-btn').click();
 
       await vi.waitFor(() => expect(errorText()).toContain('No LLM provider configured'));

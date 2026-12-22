@@ -43,6 +43,12 @@ YouTube is a special case: analysis uses the transcript shown on the video page,
 
 A transcript must be available for the video. The extension does not process video frames or audio directly.
 
+## PDF support
+
+On a PDF tab, click **Open PDF in Reader** in the popup. The extension opens the PDF's text in its own tab, where **Pick Blocks** and all views work as on a web page. Analyses are saved under the PDF's address. For local files and PDFs on plain-HTTP sites, the reader asks you to select a downloaded copy.
+
+Only text is shown: layout, tables and images are not preserved, and scanned PDFs without a text layer are not supported.
+
 ## Load unpacked
 
 1. Run the build.

@@ -11,6 +11,7 @@ export function createContentSurfaceCoordinator({
   document,
   runtimeMessenger,
   dialogs,
+  getPageUrl,
   loaders,
 } = {}) {
   let activeSurface = null;
@@ -52,6 +53,7 @@ export function createContentSurfaceCoordinator({
       document,
       runtimeMessenger,
       dialogs,
+      getPageUrl,
       onDestroy: () => {
         if (selectionController === controller) selectionController = null;
         if (activeSurface?.controller === controller) activeSurface = null;

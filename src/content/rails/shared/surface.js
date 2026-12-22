@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { normalizeRailMode, normalizeRailSide } from './railState.js';
 import { RAIL_MODE } from '../../../shared/runtime/contracts.js';
+import { adoptBlockedStyles } from '../../../shared/dom/blockedStyles.js';
 import { createLogger } from '../../../shared/runtime/log.js';
 // ?inline supplies CSS text for a style node managed over the rail's lifetime.
 import contentRailCss from '../../../extension/styles/content-rail.css?inline';
@@ -11,6 +12,7 @@ const log = createLogger();
 export const RAIL_STYLE_ELEMENT_ID = 'pagetollm-rail-styles';
 
 // Keep rail rules after chat defaults so their overrides win.
+const adoptedRailStyles = new WeakMap();
 const RAIL_STYLES = `${chatCss}\n${contentRailCss}`;
 
 /**
@@ -29,6 +31,7 @@ export function ensureRailStyles(contentDocument) {
   // CSS subresources still follow the page CSP; avoid url()/@font-face/@import.
   style.textContent = RAIL_STYLES;
   parent.appendChild(style);
+  adoptedRailStyles.set(contentDocument, adoptBlockedStyles(style, contentDocument));
 }
 
 /**
@@ -38,6 +41,8 @@ export function ensureRailStyles(contentDocument) {
  */
 export function removeRailStyles(contentDocument) {
   contentDocument?.getElementById(RAIL_STYLE_ELEMENT_ID)?.remove();
+  adoptedRailStyles.get(contentDocument)?.();
+  adoptedRailStyles.delete(contentDocument);
 }
 
 const IN_PAGE_RAIL_WIDTHS = Object.freeze({

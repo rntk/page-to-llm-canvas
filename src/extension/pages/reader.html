@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="">
+  <head>
+    <meta charset="UTF-8" />
+    <title>PageToLLM Canvas - PDF</title>
+    <link rel="stylesheet" href="content.css" />
+    <link rel="stylesheet" href="reader.css" />
+  </head>
+  <body>
+    <header class="reader-header" lang="en">
+      <h1 id="reader-title">PDF</h1>
+      <div class="reader-actions">
+        <button id="reader-pick" type="button" disabled>Pick Blocks</button>
+        <a id="reader-source" target="_blank" rel="noopener noreferrer" hidden>Original PDF</a>
+        <span id="reader-status" role="status"></span>
+      </div>
+      <div id="reader-fallback" hidden>
+        <label for="reader-file">Or open a downloaded copy of this PDF:</label>
+        <input id="reader-file" type="file" accept="application/pdf,.pdf" />
+      </div>
+    </header>
+    <main id="reader-content" data-pagetollm-single-document></main>
+    <script src="reader.js"></script>
+  </body>
+</html>

@@ -221,6 +221,8 @@ function descendAndTrim(body, metrics, config, trace) {
   let node = body;
   let keep = [];
   while (true) {
+    // Keep paginated documents together before ranking or trimming their pages.
+    if (node !== body && node.hasAttribute('data-pagetollm-single-document')) return [node];
     const kids = positiveChildren(node, metrics);
     if (!kids.length) {
       keep = [];
