@@ -7,6 +7,7 @@ import { ProjectChatPanel } from './ProjectChatPanel.jsx';
 import { ProjectHeader } from './ProjectHeader.jsx';
 import { UNTITLED_PROJECT } from './projectText.js';
 import { useProjectView } from './useProjectView.js';
+import { useProjectPages } from './useProjectPages.js';
 import { useProjectMerge } from './useProjectMerge.js';
 import { ProjectTopicTree } from './ProjectTopicTree.jsx';
 import { useChatEvidence } from './useChatEvidence.js';
@@ -59,6 +60,11 @@ export function ProjectApp({ projectId, api, subscribe, tabsHost, pageHost, sche
     refresh,
     showTopics: () => setActiveView('topics'),
   });
+  // One numbering for the canvas labels and the chat prompts.
+  const { pages, unreadablePages, pageNumberOf } = useProjectPages({
+    tabs: view?.tabs,
+    merge: view?.topicMerge,
+  });
   // The page highlight of the picked project chat event, as a canvas card.
   const chatEvidence = useChatEvidence(projectApi.readPageText);
   useDocumentTitle(view ? `${view.project.title || UNTITLED_PROJECT} · Project` : null);
@@ -101,6 +107,7 @@ export function ProjectApp({ projectId, api, subscribe, tabsHost, pageHost, sche
           <CanvasPanel
             key={projectId}
             view={view}
+            pageNumberOf={pageNumberOf}
             loadSource={projectApi.loadSource}
             capture={projectApi.capture}
             readPage={projectApi.readPage}
@@ -132,7 +139,8 @@ export function ProjectApp({ projectId, api, subscribe, tabsHost, pageHost, sche
         {chatOpen && (
           <ProjectChatPanel
             projectId={projectId}
-            tabs={tabs}
+            pages={pages}
+            unreadablePages={unreadablePages}
             merge={view.topicMerge}
             readPage={projectApi.readPageText}
             send={projectApi.sendChatRequest}

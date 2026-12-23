@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { EXCERPT_HEIGHT, EXCERPT_WIDTH } from './canvasLayout.js';
+import { PageNumber } from './PageNumber.jsx';
 import { hostnameOf } from './projectText.js';
 import { useActivateTab } from './useActivateTab.js';
 
@@ -11,6 +12,7 @@ import { useActivateTab } from './useActivateTab.js';
  * @param {{id: string, url: string, title?: string, text: string, truncated?: boolean}} props.excerpt
  * @param {{id: number, title?: string}|null} props.page The open tab showing the
  *   excerpt's page, or null when that page is not in the project.
+ * @param {number|null} [props.pageNumber] The page's number in the project chat.
  * @param {{activateTab: function(number): Promise<void>}} props.tabsHost
  * @param {function(): Promise<*>} [props.onDelete] Offers Delete (saved excerpts).
  * @param {boolean} [props.evidence] Unsaved chat evidence card: `excerpt` is a ChatEvidence
@@ -21,6 +23,7 @@ import { useActivateTab } from './useActivateTab.js';
 export function ExcerptCard({
   excerpt,
   page,
+  pageNumber = null,
   tabsHost,
   onDelete,
   onDragStart,
@@ -70,6 +73,7 @@ export function ExcerptCard({
     >
       <header className="excerpt-card-header" onPointerDown={onDragStart}>
         <span className="excerpt-card-label">{evidence ? 'Chat evidence' : 'Excerpt'}</span>
+        <PageNumber number={pageNumber} />
         <button
           type="button"
           className="excerpt-card-source"

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CARD_HEIGHT, CARD_WIDTH } from './canvasLayout.js';
+import { PageNumber } from './PageNumber.jsx';
 import { hostnameOf } from './projectText.js';
 import { useActivateTab } from './useActivateTab.js';
 
@@ -31,11 +32,12 @@ function FaviconTile({ tab, title }) {
  *
  * @param {object} props
  * @param {{id: number, title?: string, url?: string, favIconUrl?: string, active?: boolean, status?: string}} props.tab
+ * @param {number|null} [props.pageNumber] The page's number in the project chat.
  * @param {{activateTab: function(number): Promise<void>}} props.tabsHost
  * @param {function(import('react').PointerEvent): void} [props.onDragStart]
  *   Called when a drag starts on the card header.
  */
-export function TabCard({ tab, tabsHost, onDragStart }) {
+export function TabCard({ tab, pageNumber = null, tabsHost, onDragStart }) {
   const { go, error } = useActivateTab(tabsHost);
   const title = tab.title || tab.url || 'Untitled tab';
   const loading = tab.status === 'loading';
@@ -48,6 +50,7 @@ export function TabCard({ tab, tabsHost, onDragStart }) {
       aria-current={tab.active ? 'true' : undefined}
     >
       <header className="tab-card-header" onPointerDown={onDragStart}>
+        <PageNumber number={pageNumber} />
         <FaviconTile tab={tab} title={title} />
         <div className="tab-card-heading">
           <h2 className="tab-card-title" title={title}>

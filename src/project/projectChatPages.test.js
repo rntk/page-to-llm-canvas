@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildProjectChatPages, UNREADABLE_PAGE_REASON } from './projectChatPages.js';
+import {
+  buildProjectChatPages,
+  createPageNumberLookup,
+  UNREADABLE_PAGE_REASON,
+} from './projectChatPages.js';
 
 describe('buildProjectChatPages', () => {
   it('returns nothing without input', () => {
@@ -48,5 +52,22 @@ describe('buildProjectChatPages', () => {
       { title: 'Ext', url: 'chrome-extension://abc/page.html', reason: UNREADABLE_PAGE_REASON },
       { title: 'Settings', url: 'chrome://settings', reason: UNREADABLE_PAGE_REASON },
     ]);
+  });
+});
+
+describe('createPageNumberLookup', () => {
+  it('finds numbers by URL ignoring the fragment, and null for unnumbered pages', () => {
+    const { pages } = buildProjectChatPages({
+      tabs: [
+        { title: 'B', url: 'https://b.test/#top' },
+        { title: 'A', url: 'https://a.test/' },
+        { title: 'Settings', url: 'chrome://settings' },
+      ],
+    });
+    const pageNumberOf = createPageNumberLookup(pages);
+    expect(pageNumberOf('https://b.test/#other')).toBe(2);
+    expect(pageNumberOf('https://a.test/')).toBe(1);
+    expect(pageNumberOf('chrome://settings')).toBeNull();
+    expect(pageNumberOf(undefined)).toBeNull();
   });
 });

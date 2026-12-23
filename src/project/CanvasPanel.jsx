@@ -9,6 +9,7 @@ const NO_EXCERPTS = [];
  * Keeps the canvas mounted across view switches and connects its per-card actions.
  * @param {object} props
  * @param {object} props.view
+ * @param {function(string|undefined): (number|null)} [props.pageNumberOf] See ProjectCanvas.
  * @param {function(number): Promise<{source: object}>} props.loadSource
  * @param {function(number): Promise<{sentences: string[]}>} props.capture
  * @param {function(string): Promise<{sentences: string[]}>} props.readPage
@@ -21,6 +22,7 @@ const NO_EXCERPTS = [];
  */
 export function CanvasPanel({
   view,
+  pageNumberOf,
   loadSource,
   capture,
   readPage,
@@ -69,6 +71,7 @@ export function CanvasPanel({
       <ProjectCanvas
         active={active}
         tabs={view.tabs}
+        pageNumberOf={pageNumberOf}
         excerpts={view.excerpts || NO_EXCERPTS}
         chatEvidence={chatEvidence}
         onDismissChatEvidence={onDismissChatEvidence}

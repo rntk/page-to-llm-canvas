@@ -97,6 +97,39 @@ describe('ProjectApp', () => {
     expect(document.title).toBe('Work · Project');
   });
 
+  it('labels tab and excerpt cards with the page numbers the chat gets', async () => {
+    const tab = (id, title, url) => ({ id, title, url, status: 'complete' });
+    const view = viewOf({
+      tabs: [
+        tab(1, 'Zed', 'https://z.test/'),
+        tab(2, 'Settings', 'chrome://settings'),
+        tab(3, 'Alpha', 'https://a.test/#part'),
+        tab(4, 'Alpha again', 'https://a.test/'),
+      ],
+      excerpts: [
+        { id: 'e1', url: 'https://z.test/', title: 'Zed', text: 'Open page.' },
+        { id: 'e2', url: 'https://m.test/', title: 'Mid', text: 'Saved page.' },
+      ],
+      topicMerge: {
+        status: 'missing',
+        tree: null,
+        eligiblePages: [{ key: 'm', title: 'Mid', url: 'https://m.test/' }],
+      },
+    });
+    await renderApp({ view });
+    expect(chatProps.last.pages.map(({ page, title }) => [page, title])).toEqual([
+      [1, 'Alpha'],
+      [2, 'Mid'],
+      [3, 'Zed'],
+    ]);
+    const labels = (selector) =>
+      [...container.querySelectorAll(selector)].map(
+        (card) => card.querySelector('.page-number')?.textContent ?? null,
+      );
+    expect(labels('.tab-card')).toEqual(['#3', null, '#1', '#1']);
+    expect(labels('.excerpt-card')).toEqual(['#3', '#2']);
+  });
+
   it('falls back to "Untitled project"', async () => {
     await renderApp({ view: viewOf({ project: { id: 'a', title: '', color: 'grey' } }) });
     expect(container.querySelector('h1').textContent).toBe('Untitled project');

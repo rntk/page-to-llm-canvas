@@ -240,7 +240,7 @@ describe('PROJECT_CHAT_SYSTEM_PROMPT', () => {
       'ask_pages',
       'Scan results are leads',
       'may or may not be available',
-      '"Page title, lines N–M"',
+      '"Page title (#page number), lines N–M"',
       '"Article title, sentences N–M"',
       'Answer in the same language',
       'highlight_span',

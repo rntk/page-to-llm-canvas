@@ -32,3 +32,14 @@ export function buildProjectChatPages({ tabs, savedPages } = {}) {
   }
   return { pages, unreadablePages };
 }
+
+/**
+ * Looks up a page's number by URL (fragment ignored), so tabs showing the same page share it.
+ *
+ * @param {Array<{page: number, url: string}>} pages Pages from `buildProjectChatPages`.
+ * @returns {function(string|undefined): (number|null)} Null for pages without a number.
+ */
+export function createPageNumberLookup(pages) {
+  const numbers = new Map(pages.map(({ page, url }) => [url, page]));
+  return (url) => numbers.get(canonicalPageUrl(url)) ?? null;
+}

@@ -16,6 +16,7 @@ import { useExcerptFocus } from './useExcerptFocus.js';
 import { isChatEvidence } from './useChatEvidence.js';
 
 const NO_EXCERPTS = [];
+const NO_PAGE_NUMBER = () => null;
 
 /**
  * Pannable, zoomable surface with draggable tab and excerpt cards. Excerpts stack under
@@ -25,6 +26,8 @@ const NO_EXCERPTS = [];
  *
  * @param {object} props
  * @param {object[]} props.tabs
+ * @param {function(string|undefined): (number|null)} [props.pageNumberOf] A page's number in the
+ *   project chat, by URL (see `useProjectPages`); labels the cards.
  * @param {object[]} [props.excerpts] The project's excerpts, oldest first.
  * @param {import('./useChatEvidence.js').ChatEvidence[]} [props.chatEvidence] Picked chat
  *   highlight: an unsaved card that stacks and links like an excerpt, with Close instead of a fold or Delete.
@@ -42,6 +45,7 @@ const NO_EXCERPTS = [];
  */
 export function ProjectCanvas({
   tabs,
+  pageNumberOf = NO_PAGE_NUMBER,
   excerpts = NO_EXCERPTS,
   chatEvidence = NO_EXCERPTS,
   onDismissChatEvidence,
@@ -142,6 +146,7 @@ export function ProjectCanvas({
               >
                 <TabCard
                   tab={tab}
+                  pageNumber={pageNumberOf(tab.url)}
                   tabsHost={tabsHost}
                   onDragStart={(event) => startDrag(tab.id, position, event)}
                 />
@@ -166,6 +171,7 @@ export function ProjectCanvas({
                   <ExcerptCard
                     excerpt={excerpt}
                     page={page}
+                    pageNumber={pageNumberOf(excerpt.url)}
                     tabsHost={tabsHost}
                     evidence
                     onClose={() => onDismissChatEvidence?.(excerpt.id)}
@@ -191,6 +197,7 @@ export function ProjectCanvas({
                 <ExcerptCard
                   excerpt={excerpt}
                   page={page}
+                  pageNumber={pageNumberOf(excerpt.url)}
                   tabsHost={tabsHost}
                   onDelete={() => onDeleteExcerpt?.(excerpt)}
                   onDragStart={(event) => startDrag(key, position, event)}

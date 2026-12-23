@@ -1,9 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { ProjectChat } from './ProjectChat.jsx';
 import { SUMMARY_TREE_STATUS } from '../shared/runtime/summaryTree.js';
-import { shareEqual } from '../shared/runtime/shareEqual.js';
 import { describeMerge } from './projectMergeState.js';
-import { buildProjectChatPages } from './projectChatPages.js';
 import { PROJECT_CHAT_PANEL_ID } from './projectText.js';
 
 const STALE_NOTICE =
@@ -38,7 +36,9 @@ const skippedNote = (count) =>
  *
  * @param {object} props
  * @param {string} props.projectId
- * @param {Array<{title?: string, url?: string}>} [props.tabs] The project view's open tabs.
+ * @param {Array<{page: number, title: string, url: string}>} props.pages The project's numbered
+ *   pages (see `useProjectPages`).
+ * @param {Array<{title: string, url: string, reason: string}>} props.unreadablePages
  * @param {{status?: string, tree?: object|null, stale?: boolean, eligiblePages?: object[], skippedPages?: object[]}|null} [props.merge]
  *   The project view's topic merge.
  * @param {function(string): Promise<object>} props.readPage Reads a page's text by URL.
@@ -50,7 +50,8 @@ const skippedNote = (count) =>
  */
 export function ProjectChatPanel({
   projectId,
-  tabs,
+  pages,
+  unreadablePages,
   merge,
   readPage,
   send,
@@ -62,22 +63,6 @@ export function ProjectChatPanel({
   // The chat's History/New actions share the panel header row.
   const [actionsTarget, setActionsTarget] = useState(null);
   const { status, ready, skipped } = describeMerge(merge);
-  const eligiblePages = merge?.eligiblePages;
-  const savedRecords = merge?.tree?.records;
-  const computed = useMemo(
-    () =>
-      buildProjectChatPages({
-        tabs,
-        savedPages: [...(eligiblePages || []), ...(savedRecords || [])],
-      }),
-    [tabs, eligiblePages, savedRecords],
-  );
-  // Tabs are new objects on every refresh; reuse the page lists while their content is equal
-  // so the chat runner stays stable.
-  const [stable, setStable] = useState(computed);
-  const shared = shareEqual(stable, computed);
-  if (shared !== stable) setStable(shared);
-  const { pages, unreadablePages } = shared;
 
   const mergeButton = (label) =>
     onOpenMerge ? (

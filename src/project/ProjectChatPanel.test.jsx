@@ -17,6 +17,13 @@ vi.mock('./ProjectChat.jsx', () => ({
 }));
 
 const { ProjectChatPanel } = await import('./ProjectChatPanel.jsx');
+const { useProjectPages } = await import('./useProjectPages.js');
+
+// Feeds the panel the way ProjectApp does.
+function Panel({ tabs, ...props }) {
+  const { pages, unreadablePages } = useProjectPages({ tabs, merge: props.merge });
+  return <ProjectChatPanel pages={pages} unreadablePages={unreadablePages} {...props} />;
+}
 
 let container;
 let root;
@@ -56,13 +63,7 @@ const send = vi.fn();
 async function render(props) {
   await act(async () =>
     root.render(
-      <ProjectChatPanel
-        projectId="p"
-        readPage={readPage}
-        send={send}
-        onCollapse={() => {}}
-        {...props}
-      />,
+      <Panel projectId="p" readPage={readPage} send={send} onCollapse={() => {}} {...props} />,
     ),
   );
 }

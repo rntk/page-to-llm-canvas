@@ -488,7 +488,7 @@ export function createProjectHighlightTool({ pages, loadPage }) {
 // ---------------------------------------------------------------------------
 
 const OVERVIEW_HEADER =
-  'PROJECT PAGES\nThis project is a set of web pages. Whole pages are not included here: the PAGE SCAN below quotes the lines relevant to the current question, and read_page, search_page and ask_page_agent reach the rest, using the page numbers below.';
+  'PROJECT PAGES\nThis project is a set of web pages. Whole pages are not included here: the PAGE SCAN below quotes the lines relevant to the current question, and read_page, search_page and ask_page_agent reach the rest, using the page numbers below. The user sees them as "#N" on the tab cards ("tab N" means page N). Numbers in earlier messages may be outdated.';
 
 const SCAN_MODE_LABELS = Object.freeze({
   [PAGE_SCAN_MODES.LLM]:
@@ -513,7 +513,7 @@ const OVERVIEW_GUIDANCE = [
   '- Use ask_pages only for a different sub-question than the current message.',
   '- When a page needs more than a narrow read (a long section, a list to extract, a comparison within the page), call ask_page_agent with the page and a self-contained prompt instead of reading it all here; verify the line numbers it returns with read_page before highlighting.',
   '- Call highlight_span (page, start_line, end_line) for each passage your answer relies on, after reading it; the user sees these as quoted page excerpts.',
-  '- Cite as "Page title, lines N–M" using page line numbers from read_page or search_page.',
+  '- Cite as "Page title (#page number), lines N–M" using page line numbers from read_page or search_page.',
 ].join('\n');
 
 // Smallest share of the overview kept for the page list when the scan is long.
@@ -587,7 +587,7 @@ export function buildProjectPagesOverview({
       : `PAGE SCAN\n${NO_SCAN_TEXT}`;
     treeHeading = tree ? 'MERGED TOPIC TREE (optional extra)' : '';
     guidance =
-      'Use scan quotes; read_page for context. Use ask_pages for different questions, ask_page_agent to have a helper read a long page. Call highlight_span for supporting passages; cite page titles and line numbers.';
+      "Use scan quotes; read_page for context. Use ask_pages for different questions, ask_page_agent to have a helper read a long page. Call highlight_span for supporting passages; cite page titles, page numbers (#N, as on the user's cards) and line numbers.";
     if (fixedText().length > budget / 2) {
       header = '';
       scanHead = scan ? 'PAGE SCAN' : scanHead;
