@@ -215,4 +215,126 @@ describe('durable summary tree jobs', () => {
     await jobs.resumeInFlight();
     expect(runSummaryTree).not.toHaveBeenCalled();
   });
+
+  it('aborts all active builds on stopAll and exposes settling promises', async () => {
+    const onStop = vi.fn(async () => true);
+    const runs = [];
+    const jobs = createSummaryTreeJobs({
+      onStop,
+      logger: { error: vi.fn() },
+      runSummaryTree: (key, { signal }) =>
+        new Promise((resolve) => {
+          runs.push({ key, signal, resolve });
+        }),
+    });
+
+    await jobs.start('a');
+    await jobs.start('b');
+
+    await jobs.stopAll();
+
+    expect(runs.map((r) => r.signal.aborted)).toEqual([true, true]);
+    expect(onStop).toHaveBeenCalledWith('a');
+    expect(onStop).toHaveBeenCalledWith('b');
+
+    const pending = jobs.activeJobPromises();
+    expect(pending.length).toBeGreaterThanOrEqual(2);
+    for (const run of runs) run.resolve();
+    await Promise.all(pending);
+    expect(jobs.activeCount()).toBe(0);
+  });
+
+  it('does not start runSummaryTree when stopAll interrupts prepareRun', async () => {
+    let releasePrepare;
+    let prepareStarted;
+    const waiting = new Promise((resolve) => {
+      prepareStarted = resolve;
+    });
+    const runSummaryTree = vi.fn(async () => {});
+    const onStop = vi.fn(async () => true);
+    const jobs = createSummaryTreeJobs({
+      runSummaryTree,
+      onStop,
+      logger: { error: vi.fn() },
+      prepareRun: async () => {
+        prepareStarted();
+        await new Promise((resolve) => {
+          releasePrepare = resolve;
+        });
+      },
+    });
+
+    const starting = jobs.start('k');
+    await waiting;
+    const stopping = jobs.stopAll();
+    releasePrepare();
+    expect(await starting).toBe(false);
+    await stopping;
+    expect(runSummaryTree).not.toHaveBeenCalled();
+    expect(onStop).toHaveBeenCalledWith('k');
+    expect(jobs.activeCount()).toBe(0);
+  });
+
+  it('prevents a queued start from calling the runner when stopAll is called immediately', async () => {
+    const runSummaryTree = vi.fn(async () => {});
+    const jobs = createSummaryTreeJobs({ runSummaryTree, logger: { error: vi.fn() } });
+
+    const starting = jobs.start('k');
+    const stopping = jobs.stopAll();
+    const [started] = await Promise.all([starting, stopping]);
+
+    expect(runSummaryTree).not.toHaveBeenCalled();
+    expect(started).toBe(false);
+    expect(jobs.activeCount()).toBe(0);
+  });
+
+  it('discards candidates returned by a recovery scan interrupted by stopAll', async () => {
+    let releaseScan;
+    const scan = new Promise((resolve) => {
+      releaseScan = resolve;
+    });
+    const runSummaryTree = vi.fn(async () => {});
+    const listRunningKeys = vi.fn(() => scan);
+    const jobs = createSummaryTreeJobs({
+      listRunningKeys,
+      runSummaryTree,
+      logger: { error: vi.fn() },
+    });
+
+    const recovery = jobs.resumeInFlight();
+    await vi.waitFor(() => expect(listRunningKeys).toHaveBeenCalled());
+    const stopping = jobs.stopAll();
+    releaseScan(['k']);
+    await Promise.all([recovery, stopping]);
+
+    expect(runSummaryTree).not.toHaveBeenCalled();
+    expect(jobs.activeCount()).toBe(0);
+  });
+
+  it('skips remaining recovery candidates when stopAll interrupts a claim', async () => {
+    let releaseClaim;
+    const claim = new Promise((resolve) => {
+      releaseClaim = resolve;
+    });
+    const prepareRun = vi.fn((key) => (key === 'first' ? claim : Promise.resolve()));
+    const runSummaryTree = vi.fn(async () => {});
+    const jobs = createSummaryTreeJobs({
+      listRunningKeys: async () => ['first', 'second'],
+      prepareRun,
+      runSummaryTree,
+      logger: { error: vi.fn() },
+    });
+
+    const recovery = jobs.resumeInFlight();
+    await vi.waitFor(() =>
+      expect(prepareRun).toHaveBeenCalledWith('first', { fresh: false, recover: true }),
+    );
+    const stopping = jobs.stopAll();
+    releaseClaim();
+    await Promise.all([recovery, stopping]);
+
+    expect(prepareRun).toHaveBeenCalledTimes(1);
+    expect(runSummaryTree).not.toHaveBeenCalled();
+    expect(jobs.activeCount()).toBe(0);
+  });
 });

@@ -94,6 +94,9 @@ export function createSummaryTreeJobs({
     }
   }
   const admissions = new Map();
+  // A recovery pass can still be awaiting storage when a reset finishes.
+  let generation = 0;
+  let admissionPauses = 0;
 
   // Serialize only admission and cancellation, never the provider work itself.
   function admit(key, action) {
@@ -121,14 +124,17 @@ export function createSummaryTreeJobs({
      * @param {object} [options]
      */
     start(key, { fresh = false, recover = false } = {}) {
+      if (admissionPauses) return Promise.resolve(false);
+      const requested = generation;
       return admit(key, async () => {
+        if (requested !== generation) return false;
         const running = jobs.get(key);
         if (running) {
           // A stopped run keeps its slot until it settles; wait it out so an
           // immediate Resume is not silently dropped.
           if (!running.controller.signal.aborted) return false;
           await running.settled;
-          if (jobs.has(key)) return false;
+          if (requested !== generation || jobs.has(key)) return false;
         }
         const controller = new AbortController();
         const job = { controller };
@@ -156,9 +162,16 @@ export function createSummaryTreeJobs({
             await clearRecoveryFailure(key);
             await prepareRun(key, { fresh });
           }
+          if (controller.signal.aborted) {
+            releaseJob(key, job);
+            return false;
+          }
           // eslint-disable-next-line require-atomic-updates -- the job is owned by this admission
           job.settled = Promise.resolve()
-            .then(() => runSummaryTree(key, { signal: controller.signal, fresh }))
+            .then(() => {
+              if (controller.signal.aborted) return;
+              return runSummaryTree(key, { signal: controller.signal, fresh });
+            })
             .catch(async (error) => {
               logger.error(`${label} build failed for`, key, error);
               await onFailure(key, error, { signal: controller.signal });
@@ -188,6 +201,33 @@ export function createSummaryTreeJobs({
       });
     },
 
+    /** Keep starts and alarms paused until every overlapping reset has finished. */
+    pauseAdmissions() {
+      admissionPauses++;
+      return () => {
+        admissionPauses--;
+      };
+    },
+
+    /**
+     * Abort every running or starting build and persist cancellation for each.
+     * Callers that also need settling writes drained can await activeJobPromises().
+     */
+    async stopAll() {
+      generation++;
+      const keys = new Set([...jobs.keys(), ...admissions.keys()]);
+      for (const job of jobs.values()) job.controller.abort();
+      await Promise.allSettled([...keys].map((key) => service.stop(key)));
+    },
+
+    /** Settling promises for all active jobs and pending admissions. */
+    activeJobPromises() {
+      return [
+        ...Array.from(admissions.values()),
+        ...Array.from(jobs.values(), (job) => job.settled).filter(Boolean),
+      ];
+    },
+
     isActive(key) {
       return jobs.has(key);
     },
@@ -199,8 +239,11 @@ export function createSummaryTreeJobs({
 
     /** Recover even recent checkpoints: in-memory ownership prevents duplicates. */
     async resumeInFlight() {
+      if (admissionPauses) return;
+      const pass = generation;
       try {
         const keys = await listRunningKeys();
+        if (pass !== generation) return;
         if (!keys.length && !jobs.size) {
           await alarms?.clear(alarmName);
           return;
@@ -208,13 +251,16 @@ export function createSummaryTreeJobs({
         await armRecovery();
         // An unreadable breaker skips this tick only; the alarm stays armed.
         const open = await readOpenBreakers();
-        if (!open) return;
+        if (pass !== generation || !open) return;
         const resumable = keys.filter((key) => !open.has(breakerId(key)));
         if (!resumable.length && !jobs.size) {
           await alarms?.clear(alarmName);
           return;
         }
-        for (const key of resumable) await service.start(key, { recover: true });
+        for (const key of resumable) {
+          if (pass !== generation) return;
+          await service.start(key, { recover: true });
+        }
       } catch (error) {
         logger.error(`${label} recovery failed:`, error);
       }

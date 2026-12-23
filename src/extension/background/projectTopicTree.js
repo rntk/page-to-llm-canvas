@@ -287,6 +287,9 @@ export function createProjectTopicTreeService({
     resumeInFlight: jobs.resumeInFlight,
     handleKeepAliveAlarm: jobs.handleKeepAliveAlarm,
     activeCount: jobs.activeCount,
+    pauseAdmissions: jobs.pauseAdmissions,
+    stopAll: jobs.stopAll,
+    activeJobPromises: jobs.activeJobPromises,
     async getView(projectId, providedView) {
       const source = await inputs(projectId, providedView);
       const saved = source.view.project.topic_tree;

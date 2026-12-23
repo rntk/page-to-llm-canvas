@@ -459,6 +459,7 @@ const MESSAGE_HANDLERS = {
   ...createDataManagementHandlers({
     pipelineSupervisor,
     chatService: resetChatService,
+    treeJobs: [summaryTreeJobs, topicTreeService],
     getStorageOverview,
     clearAllExtensionData,
     metricsClears: [clearLlmMetrics, clearParserMetrics, clearChatToolMetrics],

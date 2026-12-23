@@ -35,7 +35,7 @@ import { normalizeCustomInstructions } from '../../../core/pipeline/customInstru
  * @param {object} deps.pipelineSupervisor
  * @param {function(): Promise<boolean>} deps.getStoredSummariesDisabled
  * @param {{isComplete: Function, isRevisionCurrent: Function}} deps.summaryCheckpoint
- * @param {{start: Function, stop: Function}} [deps.summaryTreeJobs] Summary tree builds.
+ * @param {{start: Function, stop: Function, stopAll?: Function, pauseAdmissions?: Function}} [deps.summaryTreeJobs] Summary tree builds.
  * @param {object} [deps.logger]
  */
 export function createRecordHandlers({
@@ -548,9 +548,15 @@ export function createRecordHandlers({
       validate: () => null,
       async handle() {
         pipelineSupervisor.cancelAll();
-        await deleteAll();
-        await pipelineSupervisor.clearPipelineFailuresForKey();
-        return { ok: true };
+        const release = summaryTreeJobs?.pauseAdmissions?.();
+        try {
+          await summaryTreeJobs?.stopAll?.();
+          await deleteAll();
+          await pipelineSupervisor.clearPipelineFailuresForKey();
+          return { ok: true };
+        } finally {
+          release?.();
+        }
       },
     },
   };

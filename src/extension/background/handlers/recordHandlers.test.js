@@ -380,14 +380,55 @@ describe('record deletion cleanup', () => {
     );
   });
 
-  it('cancels all jobs, deletes all records, then clears all breaker entries', async () => {
-    const { handlers, recordRepository, pipelineSupervisor } = makeHandlers();
+  it('cancels all jobs, stops all summary trees, deletes all records, then clears all breaker entries', async () => {
+    const calls = [];
+    const recordRepository = {
+      deleteRecord: vi.fn(async () => {}),
+      deleteAll: vi.fn(async () => {
+        calls.push('deleteAll');
+      }),
+    };
+    const pipelineSupervisor = {
+      cancelActivePipeline: vi.fn(),
+      cancelAll: vi.fn(() => {
+        calls.push('cancelAll');
+      }),
+      clearPipelineFailuresForKey: vi.fn(async () => {
+        calls.push('clearFailures');
+      }),
+    };
+    const summaryTreeJobs = {
+      start: vi.fn(),
+      stop: vi.fn(async () => false),
+      pauseAdmissions() {
+        calls.push('pause');
+        return () => calls.push('resume');
+      },
+      stopAll: vi.fn(async () => {
+        calls.push('stopAll');
+      }),
+    };
+    const handlers = createRecordHandlers({
+      recordRepository,
+      pipelineSupervisor,
+      summaryCheckpoint: { isComplete: vi.fn(), isRevisionCurrent: vi.fn() },
+      summaryTreeJobs,
+    });
 
     await expect(handlers[MSG.deleteAll].handle({})).resolves.toEqual({ ok: true });
 
     expect(pipelineSupervisor.cancelAll).toHaveBeenCalledOnce();
+    expect(summaryTreeJobs.stopAll).toHaveBeenCalledOnce();
     expect(recordRepository.deleteAll).toHaveBeenCalledOnce();
     expect(pipelineSupervisor.clearPipelineFailuresForKey).toHaveBeenCalledExactlyOnceWith();
+    expect(calls).toEqual([
+      'cancelAll',
+      'pause',
+      'stopAll',
+      'deleteAll',
+      'clearFailures',
+      'resume',
+    ]);
   });
 });
 

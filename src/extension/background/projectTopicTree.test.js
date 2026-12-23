@@ -368,4 +368,29 @@ describe('project topic tree service', () => {
     expect((await projectStore.get('p')).topic_tree.error).toMatch(/changed/);
     expect((await service.getView('p')).stale).toBe(true);
   });
+
+  it('exposes stopAll and activeJobPromises to abort and drain active topic merges', async () => {
+    const { service, projectStore, runProjectTopicTree } = fixture();
+    let aborted = false;
+    runProjectTopicTree.mockImplementationOnce(async ({ signal }) => {
+      await new Promise((_resolve, reject) =>
+        signal.addEventListener(
+          'abort',
+          () => {
+            aborted = true;
+            reject(signal.reason);
+          },
+          { once: true },
+        ),
+      );
+    });
+
+    await service.build('p');
+    await vi.waitFor(() => expect(runProjectTopicTree).toHaveBeenCalled());
+    await service.stopAll();
+    expect(aborted).toBe(true);
+    await Promise.allSettled(service.activeJobPromises());
+    await waitDone(projectStore, 'cancelled');
+    expect(service.activeCount()).toBe(0);
+  });
 });
