@@ -350,9 +350,10 @@ export function useCanvasTransform({ contentRef, onVisualScaleChange } = {}) {
       let captured = false;
       setIsFocusingHighlight(false);
       setIsCanvasDragging(true);
-      // Cancel stale settle timers before a new drag can lose its smoothing class.
+      // Cancel stale settle timers, and stop card-zoom smoothing so its class
+      // cannot outlive the drag.
       if (panSettleTimerRef.current) clearTimeout(panSettleTimerRef.current);
-      if (cardZoomSmoothingTimerRef.current) clearTimeout(cardZoomSmoothingTimerRef.current);
+      stopCardZoomSmoothing();
       setIsPanSmoothing(true);
       isDragging.current = true;
       userMovedCanvasRef.current = true;
@@ -423,7 +424,7 @@ export function useCanvasTransform({ contentRef, onVisualScaleChange } = {}) {
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);
     },
-    [applyTranslateImperative, setTransformNow],
+    [applyTranslateImperative, setTransformNow, stopCardZoomSmoothing],
   );
 
   // Wheel zoom (re-binds when the wrap element mounts).

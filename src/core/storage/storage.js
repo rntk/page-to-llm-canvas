@@ -455,13 +455,15 @@ export async function writeRecord(rec, options = {}) {
       // This write always replaces the content document, so the index's cached
       // snippet is always from this generation.
       const textRevision = createContentRevision();
+      // Minted once: the meta document and the index must name the same value.
+      const topicsRevision = createContentRevision();
       const documents = {
         [metaKey]: {
           ...pickMetaFields(rec),
           storageSchemaVersion: RECORD_STORAGE_SCHEMA_VERSION,
           contentRevision,
           textRevision,
-          topicsRevision: createContentRevision(),
+          topicsRevision,
           ...collectionRevisions,
         },
         ...workPlan.writes,
@@ -505,7 +507,12 @@ export async function writeRecord(rec, options = {}) {
           const existing = idx.keys.indexOf(rec.key);
           if (existing !== -1) idx.keys.splice(existing, 1);
           idx.keys.unshift(rec.key);
-          idx.meta[rec.key] = buildRecordMeta({ ...rec, contentRevision, textRevision });
+          idx.meta[rec.key] = buildRecordMeta({
+            ...rec,
+            contentRevision,
+            textRevision,
+            topicsRevision,
+          });
           await writeIndex(idx);
         });
       } catch (err) {
@@ -653,7 +660,14 @@ export async function updateRecord(key, patch, options = {}) {
 
       await setLocal(writes);
       if (removes.length) await removeLocal([...new Set(removes)]);
-      await syncIndexMeta(key, patch, mergedMeta);
+      // The index projects topicsRevision, but topic patches carry no projected
+      // field of their own. Name the new revision so they reach the index too.
+      // Awaited under the mutation queue, so index order follows commit order.
+      const indexPatch =
+        mergedMeta.topicsRevision === meta.topicsRevision
+          ? patch
+          : { ...patch, topicsRevision: mergedMeta.topicsRevision };
+      await syncIndexMeta(key, indexPatch, mergedMeta);
       if (touchesContent && options.bumpContentRevision === true) {
         await pruneChatsForContentRevision(key, mergedMeta.contentRevision).catch((err) => {
           log.warn('stale chat cleanup failed:', err);

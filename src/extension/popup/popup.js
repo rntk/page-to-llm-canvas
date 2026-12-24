@@ -47,6 +47,9 @@ let providerReady = false;
 let refreshRequestId = 0;
 let storageRefreshTimer = null;
 let lastRenderedRecordsSignature = '';
+// Kept apart so a successful refresh cannot wipe the result of a failed action.
+let actionError = '';
+let loadError = '';
 
 export async function getActiveTab() {
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -298,9 +301,21 @@ export function responseErrorMessage(response, fallback) {
   return (response && response.error) || fallback;
 }
 
-function setError(message) {
+function renderError() {
+  const message = actionError || loadError;
   errorEl.textContent = message;
   errorEl.hidden = !message;
+}
+
+function setActionError(message) {
+  actionError = message;
+  renderError();
+}
+
+// Records-load and provider-readiness errors; a later successful refresh clears them.
+function setLoadError(message) {
+  loadError = message;
+  renderError();
 }
 
 function setLoading() {
@@ -308,7 +323,8 @@ function setLoading() {
   emptyEl.hidden = true;
   countEl.textContent = '';
   lastRenderedRecordsSignature = '';
-  setError('');
+  actionError = '';
+  setLoadError('');
 }
 
 /**
@@ -348,17 +364,18 @@ function openOptionsPage(hash = '') {
 
 async function openRecordView(key, mode, rail) {
   if (!activeTab || !activeTab.id) return;
+  setActionError('');
   try {
     const message = { action: 'openRecordView', key, mode };
     if (rail) message.rail = rail;
     const response = await sendTabMessage(activeTab.id, message);
     if (response && response.status === 'error') {
-      setError(responseErrorMessage(response, 'Unable to open saved analysis'));
+      setActionError(responseErrorMessage(response, 'Unable to open saved analysis'));
       return;
     }
     window.close();
   } catch (err) {
-    setError('Unable to open this view on the current page.');
+    setActionError('Unable to open this view on the current page.');
     log.error('openRecordView failed', err);
   }
 }
@@ -426,9 +443,13 @@ function makeExportAction(action, key) {
   button.type = 'button';
   button.textContent = action.label;
   addActionHint(button, action.label, action.description);
-  button.addEventListener('click', () =>
-    handleExportAction(action, key, { runtimeMessage: sendRuntimeMessage, onError: setError }),
-  );
+  button.addEventListener('click', () => {
+    setActionError('');
+    return handleExportAction(action, key, {
+      runtimeMessage: sendRuntimeMessage,
+      onError: setActionError,
+    });
+  });
   return button;
 }
 
@@ -440,12 +461,13 @@ function makeMessageAction(action, key) {
   addActionHint(button, action.label, action.description);
   button.addEventListener('click', async () => {
     button.disabled = true;
+    setActionError('');
     try {
       await handleMessageAction(action, key, {
         confirm: (message) => confirmPopupAction(message, action),
         runtimeMessage: sendRuntimeMessage,
         onSuccess: () => refreshRecords(),
-        onError: setError,
+        onError: setActionError,
       });
     } finally {
       button.disabled = false;
@@ -620,7 +642,7 @@ async function refreshProviderReadiness() {
 function applyProviderReadinessState(state) {
   providerReady = state.ready;
   pickBtn.disabled = state.disabled;
-  setError(state.error);
+  setLoadError(state.error);
 }
 
 async function loadProviderReadinessState() {
@@ -660,7 +682,7 @@ async function refreshRecords({ showLoading = false, forceRender = false } = {})
     const response = recordsResult.value;
     const providerState = providerResult.value;
     if (!response || !response.ok || !Array.isArray(response.items)) {
-      setError(responseErrorMessage(response, 'Unable to load saved analyses'));
+      setLoadError(responseErrorMessage(response, 'Unable to load saved analyses'));
       return;
     }
     const visibleItems = applyPipelineFailures(response.items, response.pipelineFailures);
@@ -669,13 +691,14 @@ async function refreshRecords({ showLoading = false, forceRender = false } = {})
     applyProviderReadinessState(providerState);
   } catch (err) {
     if (requestId !== refreshRequestId) return;
-    setError(err?.message || String(err));
+    setLoadError(err?.message || String(err));
   }
 }
 
 pickBtn.addEventListener('click', async () => {
   // Resolve into a local, not module-scoped `activeTab`: refreshRecords() owns
   // that (guarded by `refreshRequestId`), and a racing click would clobber it.
+  setActionError('');
   try {
     const tab = activeTab || (await getActiveTab());
     if (!tab || !tab.id) {
@@ -686,12 +709,12 @@ pickBtn.addEventListener('click', async () => {
     if (!providerReady) return;
     const response = await sendTabMessage(tab.id, { action: 'startSelection' });
     if (response && response.status === 'error') {
-      setError(responseErrorMessage(response, 'Unable to start selection'));
+      setActionError(responseErrorMessage(response, 'Unable to start selection'));
       return;
     }
     window.close();
   } catch (err) {
-    setError('Unable to start selection on this page.');
+    setActionError('Unable to start selection on this page.');
     log.error('startSelection failed', err);
   }
 });

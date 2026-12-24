@@ -264,7 +264,7 @@ export function patchTopicCardsFromSummaryMetrics(cards, allSummaryCards, summar
   const metricsByAncestorPath = new Map();
 
   for (const [key, metric] of summaryMetrics) {
-    const path = key.split('#')[0];
+    const path = getSummaryCardKeyPath(key);
     const entry = { key, metric, summaryCard: summaryCardMap.get(key) };
     addMetricEntry(exactMetricsByPath, path, entry);
 
@@ -319,6 +319,17 @@ export function patchTopicCardsFromSummaryMetrics(cards, allSummaryCards, summar
   });
 
   return resolveColumnOverlaps(patchedCards);
+}
+
+/**
+ * Topic path of a card key (`<path>#<level>#<run>`). Only the generated suffix is
+ * stripped, so `#` in a topic name survives; a key without it is returned as is.
+ *
+ * @param {string} key
+ * @returns {string}
+ */
+export function getSummaryCardKeyPath(key) {
+  return key.replace(/#\d+#\d+$/, '');
 }
 
 /**

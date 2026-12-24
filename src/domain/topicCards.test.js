@@ -14,10 +14,12 @@ import {
   buildTopicCards,
   resolveColumnOverlaps,
   patchTopicCardsFromSummaryMetrics,
+  getSummaryCardKeyPath,
   CARD_WIDTH,
   SUMMARY_CARD_WIDTH,
   SUMMARY_CARD_MAX_WIDTH,
 } from './topicCards.js';
+import { buildSummaryCards } from './summaryCards.js';
 
 describe('splitTopicPath', () => {
   it.each([
@@ -710,5 +712,41 @@ describe('parent/child containment', () => {
     const patched = patchTopicCardsFromSummaryMetrics(cards, summaryCards, metrics);
     const child = patched.find((c) => c.fullPath === 'A > B');
     expect(child).toMatchObject({ top: 100, height: 80 });
+  });
+});
+
+describe('topic names containing #', () => {
+  it.each(['C#', 'C# > Async', 'Issue #5', 'A#1#2', 'Trailing#'])(
+    'recovers %s from generated topic and summary card keys',
+    (name) => {
+      const topicCards = buildTopicCards([{ name, sentences: [1] }], 1, new Map());
+      const summaryCards = buildSummaryCards({ [name]: { level: 1 } });
+      for (const card of topicCards) {
+        expect(getSummaryCardKeyPath(card.key)).toBe(card.fullPath);
+      }
+      expect(getSummaryCardKeyPath(summaryCards[0].key)).toBe(name);
+    },
+  );
+
+  it('leaves a key without a generated suffix unchanged', () => {
+    expect(getSummaryCardKeyPath('Issue #5')).toBe('Issue #5');
+  });
+
+  it.each([
+    ['parent from its child summary card', 'C# > Async', 1, 'C#'],
+    ['child from its parent summary card', 'C#', 0, 'C# > Async'],
+  ])('positions the %s', (_description, summaryPath, level, targetPath) => {
+    const cards = buildTopicCards([{ name: 'C# > Async', sentences: [1, 2] }], 1, new Map());
+    const summaryCards = buildSummaryCards({
+      [summaryPath]: { level, source_sentences: [1, 2] },
+    });
+    const metrics = new Map([[summaryCards[0].key, { top: 300, height: 120 }]]);
+
+    const patched = patchTopicCardsFromSummaryMetrics(cards, summaryCards, metrics);
+
+    expect(patched.find((c) => c.fullPath === targetPath)).toMatchObject({
+      top: 300,
+      height: 120,
+    });
   });
 });

@@ -105,6 +105,14 @@ describe('parseTopicLabels', () => {
     ]);
   });
 
+  it('decodes HTML entities in label segments', () => {
+    expect(parseTopicLabels('1: AT&amp;T > R&amp;D', 1)).toEqual([['AT&T', 'R&D']]);
+  });
+
+  it('splits an encoded > as a path delimiter, as topicParser does', () => {
+    expect(parseTopicLabels('1: Science&gt;AI', 1)).toEqual([['Science', 'AI']]);
+  });
+
   it('drops blank path segments', () => {
     expect(parseTopicLabels('1: A>>B>', 1)).toEqual([['A', 'B']]);
   });
@@ -133,6 +141,18 @@ describe('parseTopicLabels', () => {
     expect(() => parseTopicLabels('1: >\n2: **', 2)).toThrow(
       'Topic labels missing for sections 1, 2',
     );
+  });
+
+  it('treats a label of only invisible characters as missing', () => {
+    expect(() => parseTopicLabels('1: &#8203;\n2: \u200B > &#xFEFF;', 2)).toThrow(
+      'Topic labels missing for sections 1, 2',
+    );
+  });
+
+  it('strips invisible characters from label segments', () => {
+    expect(parseTopicLabels('1: Sci&#8203;ence > &#8203; > A\u00ADI', 1)).toEqual([
+      ['Science', 'AI'],
+    ]);
   });
 
   it('reports all sections missing for an unparseable response', () => {

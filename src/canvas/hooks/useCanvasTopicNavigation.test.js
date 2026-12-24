@@ -108,6 +108,22 @@ describe('useCanvasTopicNavigation', () => {
     expect(ctx.props.viewport.zoomToTarget).toHaveBeenLastCalledWith(articleRect);
   });
 
+  it.each([
+    ['C#', 'C# > Async#1#0'],
+    ['C# > Async', 'C# > Async#1#0'],
+    ['Issue #5', 'Issue #5#0#0'],
+  ])('zooms to topic %s whose name contains #', (topicKey, cardKey) => {
+    const summaryRect = { top: 10, left: 20, width: 30, height: 40 };
+    const summaryEl = { getBoundingClientRect: vi.fn(() => summaryRect) };
+    const ctx = setup({
+      showSummaryMode: true,
+      summaryCardRegistry: createCardElementRegistry({ current: { [cardKey]: summaryEl } }),
+    });
+
+    act(() => ctx.result.current.zoomToTopic(topicKey));
+    expect(ctx.props.viewport.zoomToTarget).toHaveBeenCalledWith(summaryRect);
+  });
+
   it('pans valid cards and ignores cards without a finite measured top', () => {
     const ctx = setup();
 

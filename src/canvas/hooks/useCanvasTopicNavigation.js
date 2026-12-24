@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { buildSentenceDomRange } from '../../highlights/sentenceHighlight.js';
+import { getSummaryCardKeyPath } from '../../domain/topicCards.js';
 import { buildCanvasTopicPan, resolveCanvasTopicNavigation } from '../../domain/topicNavigation.js';
 import { isDescendantPath } from '../../shared/runtime/topicPath.js';
 
@@ -40,7 +41,7 @@ export function useCanvasTopicNavigation({
           (card && summaryCardRegistry.get(card.key)) ||
           summaryCardRegistry.get(topicKey) ||
           summaryCardRegistry.entries().find(([key]) => {
-            const path = key.split('#')[0];
+            const path = getSummaryCardKeyPath(key);
             return path === topicKey || isDescendantPath(path, topicKey);
           })?.[1];
         if (summaryEl) {

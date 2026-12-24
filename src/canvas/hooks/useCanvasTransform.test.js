@@ -467,6 +467,28 @@ describe('useCanvasTransform', () => {
     expect(result.current.isCanvasDragging).toBe(true);
   });
 
+  it('a drag started right after a button zoom ends card-zoom smoothing', () => {
+    const { result } = renderHook(() => useCanvasTransform());
+    act(() => result.current.viewport.zoomAtPoint({ x: 100, y: 100 }, 2));
+    expect(result.current.isCardZoomSmoothing).toBe(true);
+
+    // Pointer down lands inside the 340ms hold, before its timer would clear the state.
+    act(() =>
+      result.current.handlePointerDown({
+        button: 0,
+        isPrimary: true,
+        pointerId: 3,
+        pointerType: 'mouse',
+        clientX: 100,
+        clientY: 100,
+        currentTarget: document.createElement('div'),
+        preventDefault: vi.fn(),
+      }),
+    );
+    expect(result.current.isCanvasDragging).toBe(true);
+    expect(result.current.isCardZoomSmoothing).toBe(false);
+  });
+
   it('pans from touch pointers, captures past the threshold, and ends on cancel', () => {
     const { result } = renderHook(() => useCanvasTransform());
     const target = document.createElement('div');

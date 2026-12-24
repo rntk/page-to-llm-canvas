@@ -18,6 +18,7 @@ import { PREFER_CONTENT_LANGUAGE_KEY } from '../settings/language.js';
 import { SUMMARIES_DISABLED_KEY } from '../settings/summary.js';
 import { MAX_PARALLEL_LLM_REQUESTS_KEY } from '../settings/llmConcurrency.js';
 import { LLM_REQUEST_TIMEOUT_SECONDS_KEY } from '../settings/llmTimeout.js';
+import { DECISION_SPLIT_THRESHOLD_KEY } from '../settings/decisionThreshold.js';
 import { VERBOSE_LOGS_KEY } from '../../shared/runtime/verboseLogSettings.js';
 import { createLogger } from '../../shared/runtime/log.js';
 import {
@@ -36,6 +37,7 @@ const SETTINGS_KEYS = new Set([
   SUMMARIES_DISABLED_KEY,
   MAX_PARALLEL_LLM_REQUESTS_KEY,
   LLM_REQUEST_TIMEOUT_SECONDS_KEY,
+  DECISION_SPLIT_THRESHOLD_KEY,
   VERBOSE_LOGS_KEY,
   'pagetollm-highlight-color',
   'pagetollm-theme',

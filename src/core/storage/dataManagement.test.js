@@ -76,6 +76,16 @@ describe('extension data management', () => {
     expect(JSON.stringify(overview)).not.toContain('private page text');
   });
 
+  it('counts the decision-split threshold under settings, not other', async () => {
+    const mock = makeChromeMock({ 'pagetollm-decision-split-threshold': 0.35 });
+    vi.stubGlobal('chrome', mock);
+
+    const overview = await getStorageOverview();
+
+    expect(overview.categories.settings.keyCount).toBe(1);
+    expect(overview.categories.other.keyCount).toBe(0);
+  });
+
   it('never deserializes whole-store values when the browser can list keys', async () => {
     const mock = makeChromeMock(
       {

@@ -3,7 +3,7 @@
 
 import { errorMessage } from '../../shared/runtime/errorMessage.js';
 import { buildTopicLabelsPrompt } from './prompts.js';
-import { groupsFromSegments, TopicParseError } from './topicParser.js';
+import { groupsFromSegments, normalizeLabelParts, TopicParseError } from './topicParser.js';
 import { LLM_TASK_TYPES } from '../metrics/llm.js';
 import { TOPIC_RANGE_CONCURRENCY, TOPIC_RANGE_STAGE_MAX_RETRIES } from './pipelineConfig.js';
 import { rethrowIfCancelled, throwIfCancelled, TOPIC_RANGE_ABORT_MESSAGE } from './cancellation.js';
@@ -71,11 +71,13 @@ export function parseTopicLabels(response, sectionCount) {
     const match = LABEL_LINE_RE.exec(line.trim());
     if (!match) continue;
     const index = Number(match[1]) - 1;
-    const parts = splitTopicPath(match[2].replace(/[`*]/gu, '')).map((part) =>
-      part.replace(/:/gu, ' ').replace(/\s+/gu, ' ').trim(),
+    // Strip markdown and colons from the raw text only; normalizeLabelParts then
+    // decodes entities, so decoded `*` and backticks stay.
+    const parts = normalizeLabelParts(
+      splitTopicPath(match[2].replace(/[`*]/gu, '').replace(/:/gu, ' ')),
     );
-    if (index >= 0 && index < sectionCount && !labels[index] && parts.some(Boolean)) {
-      labels[index] = parts.filter(Boolean);
+    if (index >= 0 && index < sectionCount && !labels[index] && parts.length > 0) {
+      labels[index] = parts;
     }
   }
   const missing = labels.flatMap((label, index) => (label ? [] : [index + 1]));

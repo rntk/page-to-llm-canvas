@@ -1752,6 +1752,142 @@ describe('project topic source revisions', () => {
   });
 });
 
+describe('index writes for topicsRevision', () => {
+  function sortKeysDeep(value) {
+    if (Array.isArray(value)) return value.map(sortKeysDeep);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((field) => [field, sortKeysDeep(value[field])]),
+    );
+  }
+
+  /**
+   * The shared fake stores references, so mutating a read index also mutates the
+   * stored one. Copy through JSON like Chrome does: undefined fields are dropped,
+   * and `sortKeys` returns object keys in a different order than written.
+   */
+  function installCopyingStorage({ sortKeys = false } = {}) {
+    const mock = makeChromeMock();
+    const store = mock.storage.local._store;
+    const copy = (value) => {
+      if (value === undefined) return undefined;
+      const cloned = JSON.parse(JSON.stringify(value));
+      return sortKeys ? sortKeysDeep(cloned) : cloned;
+    };
+    store.set = (key, value) => Map.prototype.set.call(store, key, copy(value));
+    store.get = (key) => copy(Map.prototype.get.call(store, key));
+    vi.stubGlobal('chrome', mock);
+    return mock;
+  }
+
+  const metaKeyOf = (key) => `pagetollm:rec:${key}:meta`;
+  const storedMeta = (mock, key) => mock.storage.local._store.get(metaKeyOf(key));
+  const indexedMeta = (mock, key) => mock.storage.local._store.get(INDEX_KEY).meta[key];
+  const indexWrites = (mock) =>
+    mock.storage.local.set.mock.calls.filter(([items]) => Object.hasOwn(items, INDEX_KEY)).length;
+
+  /** Lists with the repair throttle cleared, so a needed repair is never hidden. */
+  async function listUnthrottled() {
+    _resetUpdateQueues();
+    return listRecords();
+  }
+
+  async function expectSettled(mock) {
+    mock.storage.local.set.mockClear();
+    await reconcileRecordStorage();
+    expect(indexWrites(mock)).toBe(0);
+    await listUnthrottled();
+    expect(indexWrites(mock)).toBe(0);
+    await reconcileRecordStorage();
+    expect(indexWrites(mock)).toBe(0);
+  }
+
+  it.each([{ sortKeys: false }, { sortKeys: true }])(
+    'reconcile and list agree on written records (sorted keys: $sortKeys)',
+    async (options) => {
+      const mock = installCopyingStorage(options);
+      await writeRecord(makeRecord('a', { topicsRevision: 'stale-import' }));
+      await writeRecord(makeRecord('b'));
+
+      const revision = storedMeta(mock, 'a').topicsRevision;
+      expect(revision).toMatch(/^rev_/);
+      expect(indexedMeta(mock, 'a').topicsRevision).toBe(revision);
+      await expectSettled(mock);
+    },
+  );
+
+  it.each([
+    ['topics', { topics: [{ name: 'Changed', sentences: [1] }] }],
+    ['sentences', { sentences: ['Changed.'] }],
+    ['topic_summary_index', { topic_summary_index: { Changed: ['Summary'] } }],
+  ])('a %s-only patch updates the indexed revision', async (_field, patch) => {
+    const mock = installCopyingStorage();
+    await writeRecord(makeRecord('a'));
+    const before = storedMeta(mock, 'a').topicsRevision;
+
+    await updateRecord('a', patch);
+
+    const after = storedMeta(mock, 'a').topicsRevision;
+    expect(after).not.toBe(before);
+    expect(indexedMeta(mock, 'a').topicsRevision).toBe(after);
+    mock.storage.local.set.mockClear();
+    expect((await listUnthrottled())[0].topicsRevision).toBe(after);
+    expect(indexWrites(mock)).toBe(0);
+    await expectSettled(mock);
+  });
+
+  it('concurrent topic patches leave the last committed revision in the index', async () => {
+    const mock = installCopyingStorage();
+    await writeRecord(makeRecord('a'));
+    mock._state.setDelay = 1;
+
+    await Promise.all([
+      updateRecord('a', { topics: [{ name: 'First' }] }),
+      updateRecord('a', { status: 'splitting' }),
+      updateRecord('a', { topics: [{ name: 'Second' }] }),
+    ]);
+
+    expect((await readRecord('a')).topics).toEqual([{ name: 'Second' }]);
+    expect(indexedMeta(mock, 'a')).toMatchObject({
+      status: 'splitting',
+      topicsRevision: storedMeta(mock, 'a').topicsRevision,
+    });
+  });
+
+  it.each([{ sortKeys: false }, { sortKeys: true }])(
+    'a legacy record without topicsRevision settles (sorted keys: $sortKeys)',
+    async (options) => {
+      const mock = installCopyingStorage(options);
+      await writeRecord(makeRecord('legacy'));
+      const store = mock.storage.local._store;
+      const { topicsRevision: _meta, ...meta } = storedMeta(mock, 'legacy');
+      store.set(metaKeyOf('legacy'), meta);
+      const index = store.get(INDEX_KEY);
+      delete index.meta.legacy.topicsRevision;
+      store.set(INDEX_KEY, index);
+
+      await expectSettled(mock);
+      await updateRecord('legacy', { progress: 50 });
+      expect(indexedMeta(mock, 'legacy')).not.toHaveProperty('topicsRevision');
+      await expectSettled(mock);
+    },
+  );
+
+  it('a processingLog-only patch does not write the index', async () => {
+    const mock = installCopyingStorage();
+    await writeRecord(makeRecord('a'));
+    mock.storage.local.set.mockClear();
+
+    await updateRecord('a', { processingLog: [{ stage: 'test' }] });
+
+    expect(mock.storage.local.set).toHaveBeenCalled();
+    expect(indexWrites(mock)).toBe(0);
+    await expectSettled(mock);
+  });
+});
+
 describe('summary tree recovery storage', () => {
   it('reads tree states for many records in one storage call', async () => {
     const mock = makeChromeMock();

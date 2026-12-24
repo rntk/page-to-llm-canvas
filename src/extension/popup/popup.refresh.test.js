@@ -387,4 +387,115 @@ describe('popup refresh integration', () => {
       expect.any(Function),
     );
   });
+
+  describe('error state', () => {
+    const exportError = 'Export failed for this record';
+    let providers;
+    let exportResponse;
+    let savedRecords;
+
+    beforeEach(() => {
+      providers = [{ id: 'provider-1' }];
+      exportResponse = { ok: false, error: exportError };
+      savedRecords = [records[0]];
+      chrome.tabs.query.mockResolvedValue([{ id: 1, url: records[0].sourceUrl }]);
+      chrome.runtime.sendMessage.mockImplementation((message, callback) => {
+        if (message.type === 'listRecords') callback({ ok: true, items: savedRecords });
+        else if (message.type === 'listProviders') {
+          callback({ ok: true, providers, activeId: 'provider-1' });
+        } else if (message.type === 'getRecord') callback(exportResponse);
+      });
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    const errorText = () => document.getElementById('error').textContent;
+
+    function clickExport() {
+      [...document.querySelectorAll('#records button')]
+        .find((button) => button.textContent === 'Export data')
+        .click();
+    }
+
+    async function openPopup() {
+      await import('./popup.js');
+      await vi.waitFor(() => expect(document.querySelectorAll('#records .record')).toHaveLength(1));
+    }
+
+    // Changes the snippet so the test can tell when the refresh has been applied.
+    async function refreshFromStorage(snippet) {
+      savedRecords = [{ ...records[0], snippet }];
+      const listener = chrome.storage.onChanged.addListener.mock.calls[0][0];
+      listener({ 'pagetollm:index': { newValue: {} } }, 'local');
+      await vi.waitFor(() =>
+        expect(document.querySelector('#records .snippet')?.textContent).toBe(snippet),
+      );
+    }
+
+    it('keeps an action error through a storage-triggered refresh', async () => {
+      await openPopup();
+      clickExport();
+      await waitForText('error', exportError);
+
+      await refreshFromStorage('updated');
+
+      expect(errorText()).toBe(exportError);
+      expect(document.getElementById('error').hidden).toBe(false);
+    });
+
+    it('clears a provider error after a successful background refresh', async () => {
+      providers = [];
+      await openPopup();
+      expect(errorText()).toContain('No LLM provider configured');
+
+      providers = [{ id: 'provider-1' }];
+      await refreshFromStorage('updated');
+
+      expect(errorText()).toBe('');
+      expect(document.getElementById('error').hidden).toBe(true);
+      expect(document.getElementById('pick-btn').disabled).toBe(false);
+    });
+
+    it('clears the old action error when a new action starts', async () => {
+      await openPopup();
+      clickExport();
+      await waitForText('error', exportError);
+
+      // Cancelling the confirmation means no follow-up refresh can clear it instead.
+      [...document.querySelectorAll('#records button')]
+        .find((button) => button.textContent === 'Delete')
+        .click();
+      document.querySelector('dialog button').click();
+
+      expect(errorText()).toBe('');
+      expect(document.getElementById('error').hidden).toBe(true);
+    });
+
+    it('shows the action error first, then the provider error once it clears', async () => {
+      await openPopup();
+      clickExport();
+      await waitForText('error', exportError);
+
+      providers = [];
+      await refreshFromStorage('updated');
+      expect(errorText()).toBe(exportError);
+      expect(document.getElementById('pick-btn').disabled).toBe(true);
+
+      exportResponse = { ok: true };
+      clickExport();
+      expect(errorText()).toContain('No LLM provider configured');
+    });
+
+    it('shows the provider error when the pick button finds the provider not ready', async () => {
+      await openPopup();
+      clickExport();
+      await waitForText('error', exportError);
+
+      providers = [];
+      document.getElementById('pick-btn').click();
+
+      await vi.waitFor(() => expect(errorText()).toContain('No LLM provider configured'));
+      expect(chrome.tabs.sendMessage).not.toHaveBeenCalled();
+    });
+  });
 });

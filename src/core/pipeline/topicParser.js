@@ -57,7 +57,13 @@ function normalizeSegment(raw) {
     .trim();
 }
 
-function normalizeLabelParts(parts) {
+/**
+ * Normalize raw path segments for display, splitting on decoded delimiters and
+ * dropping segments with no visible text.
+ * @param {string[]} parts Raw label segments.
+ * @returns {string[]} Display-normalized, non-empty segments.
+ */
+export function normalizeLabelParts(parts) {
   const out = [];
   for (const raw of parts) {
     const part = normalizeSegment(raw);

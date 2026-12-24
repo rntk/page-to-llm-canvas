@@ -29,6 +29,26 @@ import { createLogger } from '../../shared/runtime/log.js';
 
 const log = createLogger();
 
+/**
+ * JSON with sorted object keys. Storage does not promise to return keys in the
+ * order they were written, and incremental index writes append entries in a
+ * different order than a rebuild, so plain JSON would report equal indexes as
+ * changed. Undefined fields are omitted, as they are in storage.
+ * @param {unknown} value
+ * @returns {string}
+ */
+function stableJson(value) {
+  return JSON.stringify(value, (_key, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.keys(item)
+            .sort()
+            .map((field) => [field, item[field]]),
+        )
+      : item,
+  );
+}
+
 function recordKeyFromStorageDocument(storageKey, suffix) {
   if (!storageKey.startsWith(RECORD_STORAGE_PREFIX) || !storageKey.endsWith(suffix)) return null;
   const segment = storageKey.slice(RECORD_STORAGE_PREFIX.length, -suffix.length);
@@ -268,7 +288,7 @@ export async function reconcileRecordStorage() {
         (storageKey) => !isQuarantined(storageKey),
       );
       if (uniqueObsoleteKeys.length) await removeLocal(uniqueObsoleteKeys);
-      if (JSON.stringify(current) !== JSON.stringify(next)) await writeIndex(next);
+      if (stableJson(current) !== stableJson(next)) await writeIndex(next);
 
       const currentKeySet = new Set(current.keys);
       return {

@@ -50,6 +50,9 @@ export function buildRecordMeta(rec, { snippet = buildRecordSnippet(rec) } = {})
     // compares it with the small meta document to decide whether to read the
     // content document; a missing or mismatched value only means re-deriving.
     snippetRevision: rec.textRevision,
+    // Topic-source generation. Must be the value committed to the meta document.
+    // Absent on legacy records until their topic source next changes.
+    topicsRevision: rec.topicsRevision,
     createdAt: rec.createdAt,
     status: rec.status,
     progress: rec.progress,
@@ -72,6 +75,8 @@ const INDEX_META_FIELDS = [
   'summariesDisabled',
   'summariesIncomplete',
   'resplitNotice',
+  // Added by updateRecord() when it commits a new topic-source generation.
+  'topicsRevision',
 ];
 
 /**
@@ -84,7 +89,8 @@ const INDEX_META_FIELDS = [
  * already succeeded, so it is swallowed.
  * @param {string} key Record key.
  * @param {object} patch Partial record update.
- * @param {object} fallbackMeta Existing metadata fallback.
+ * @param {object} fallbackMeta Metadata document just committed with `patch`:
+ *   source of the revision markers and of a missing `createdAt`.
  */
 export async function syncIndexMeta(key, patch, fallbackMeta) {
   if (!INDEX_META_FIELDS.some((f) => hasOwn(patch, f))) return;
@@ -107,6 +113,9 @@ export async function syncIndexMeta(key, patch, fallbackMeta) {
         next.snippet = buildRecordSnippet({ text: patch.text });
         next.snippetRevision = fallbackMeta && fallbackMeta.textRevision;
       }
+      // Always the committed value, so any projected write also heals an entry
+      // whose marker is missing or stale.
+      if (fallbackMeta) next.topicsRevision = fallbackMeta.topicsRevision;
       if (next.createdAt === undefined) next.createdAt = fallbackMeta && fallbackMeta.createdAt;
       idx.meta[key] = next;
       await writeIndex(idx);
