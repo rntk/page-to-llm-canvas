@@ -1,5 +1,5 @@
 import React, { Activity, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRecord } from './hooks/useRecord.js';
+import { useRecord } from '../shared/hooks/useRecord.js';
 import {
   buildTopicCards,
   getTopicTitleFontSize,
@@ -46,7 +46,7 @@ import {
   useTopicSourceRecord,
 } from '../shared/topicSource.js';
 import TopicSourceSwitcher from '../components/TopicSourceSwitcher.jsx';
-import SummaryTreeBar from '../topics-tree/SummaryTreeBar.jsx';
+import SummaryTreeBar from '../components/SummaryTreeBar.jsx';
 
 const noop = () => {};
 

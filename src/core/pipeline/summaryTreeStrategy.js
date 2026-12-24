@@ -13,7 +13,7 @@
 // - sourceOf(node): origin shown to the model beside a child's claims, or null.
 
 import { splitTopicPath } from '../../shared/runtime/topicPath.js';
-import { PASSAGE, TOPIC, createPassage } from './summaryTreeModel.js';
+import { PASSAGE, TOPIC, createPassage } from '../../domain/summaryTreeModel.js';
 import {
   PASSAGE_MAX_CHARS,
   PASSAGE_MIN_CHARS,

@@ -4,6 +4,8 @@ import {
   computeMaxTopicLevelForRecord,
   flattenTopicHierarchy,
   normalizeSummaryRuns,
+  normalizeTopicPath,
+  spacedTopicPath,
   requireTopicSummaryLevel,
   splitSentenceRuns,
 } from './topicDomain.js';
@@ -183,5 +185,48 @@ describe('buildTopicHierarchyTree / flattenTopicHierarchy', () => {
   it('treats a non-finite maxLevel as level 0', () => {
     const nodes = flattenTopicHierarchy(buildTopicHierarchyTree(topics, NaN));
     expect(nodes.map((node) => node.fullPath)).toEqual(['Tech', 'Science']);
+  });
+});
+
+describe('normalizeTopicPath', () => {
+  it('joins parts with > and trims whitespace', () => {
+    expect(normalizeTopicPath('Tech > AI > Models')).toBe('Tech>AI>Models');
+  });
+
+  it('handles a path with no separator', () => {
+    expect(normalizeTopicPath('Tech')).toBe('Tech');
+  });
+
+  it('filters out empty segments from extra separators', () => {
+    expect(normalizeTopicPath('>Tech>>AI>')).toBe('Tech>AI');
+  });
+
+  it('returns empty string for null or undefined', () => {
+    expect(normalizeTopicPath(null)).toBe('');
+    expect(normalizeTopicPath(undefined)).toBe('');
+    expect(normalizeTopicPath('')).toBe('');
+  });
+
+  it('strips > from the title-safe representation', () => {
+    // TopicHierarchyView renders title attributes with `.replace(/>/g, ' ')`.
+    const normalized = normalizeTopicPath('Tech>AI>Models');
+    expect(normalized.replace(/>/g, ' ')).toBe('Tech AI Models');
+  });
+});
+describe('spacedTopicPath', () => {
+  it("formats a path with ' > ' separator", () => {
+    expect(spacedTopicPath('Tech>AI>Models')).toBe('Tech > AI > Models');
+  });
+
+  it('normalises input before formatting', () => {
+    expect(spacedTopicPath('Tech > AI > Models')).toBe('Tech > AI > Models');
+  });
+
+  it('handles a single segment', () => {
+    expect(spacedTopicPath('Tech')).toBe('Tech');
+  });
+
+  it('returns empty string for empty input', () => {
+    expect(spacedTopicPath('')).toBe('');
   });
 });

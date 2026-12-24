@@ -1,4 +1,4 @@
-import { ROOT } from '../pipeline/summaryTreeModel.js';
+import { ROOT } from '../../domain/summaryTreeModel.js';
 import { tokenize } from '../search/tokenize.js';
 
 // Ranked hits kept before paging, and the most one single article may take.

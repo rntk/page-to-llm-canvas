@@ -1,6 +1,6 @@
 /**
  * Binds canvas and merge operations to a project id, once at the app boundary.
- * @param {import('./projectsApi.js').ProjectsApi} api
+ * @param {import('../shared/projects/projectsApi.js').ProjectsApi} api
  * @param {string|null} projectId
  */
 export function bindProjectApi(api, projectId) {

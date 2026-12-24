@@ -1,4 +1,4 @@
-import { sortedUnique } from '../../shared/runtime/sortedUnique.js';
+import { sortedUnique } from '../shared/runtime/sortedUnique.js';
 // Summary tree nodes: passages of source sentences (the evidence layer), topic
 // nodes grouping them, and the article root. Segments link every claim either
 // to sentence numbers (passages) or to child claims (topics and the root), so

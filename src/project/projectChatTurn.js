@@ -5,7 +5,7 @@
 // to have a helper model work through one page. Pure: the page reader, runtime transport and
 // wrapped runner are injected.
 
-import { ARTICLE_CHAT_CHUNK_MAX_CHARS } from '../chat/articleChunking.js';
+import { ARTICLE_CHAT_CHUNK_MAX_CHARS } from '../core/llm/articleChunking.js';
 import { articleChatBudgets, runArticleChatTurn } from '../chat/articleChat.js';
 import { abortReason, createTurnId, throwIfAborted } from '../chat/turnCancellation.js';
 import {

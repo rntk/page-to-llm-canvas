@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { PASSAGE, addNode, claimSentences, relay, treeLevels } from './summaryTreeModel.js';
+import {
+  PASSAGE,
+  addNode,
+  claimSentences,
+  relay,
+  treeLevels,
+} from '../../domain/summaryTreeModel.js';
 import { decodeEntry, levelOf, requestItem } from './summaryTreeGeneration.js';
 import {
   buildTopics,

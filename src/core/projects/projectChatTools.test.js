@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildProjectTopicSeed, prepareIncrementalProjectTree } from './projectTopicTree.js';
-import { addNode, TOPIC, ROOT } from '../pipeline/summaryTreeModel.js';
+import { addNode, TOPIC, ROOT } from '../../domain/summaryTreeModel.js';
 import { createProjectChatContext, createProjectChatTools } from './projectChatTools.js';
 
 const record = (key, title, overrides = {}) => ({

@@ -1,5 +1,5 @@
-import { ARTICLE_CHAT_MAX_CHUNK_CHARS } from '../core/settings/llmBudgets.js';
-import { splitTextToMaxChars } from '../core/llm/textChunking.js';
+import { ARTICLE_CHAT_MAX_CHUNK_CHARS } from '../settings/llmBudgets.js';
+import { splitTextToMaxChars } from './textChunking.js';
 
 // Numbered chunks preserve global highlight lines across requests.
 export const ARTICLE_CHAT_CHUNK_MAX_CHARS = ARTICLE_CHAT_MAX_CHUNK_CHARS;

@@ -5,9 +5,9 @@ import { cloneElement, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 import HierarchyApp from './HierarchyApp.jsx';
-import { useRecord } from '../canvas/hooks/useRecord.js';
+import { useRecord } from '../shared/hooks/useRecord.js';
 
-vi.mock('../canvas/hooks/useRecord.js', () => ({
+vi.mock('../shared/hooks/useRecord.js', () => ({
   useRecord: vi.fn(),
 }));
 

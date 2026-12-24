@@ -1,0 +1,24 @@
+/* Summary tree build status, in the page bar. Long text is cut short; the
+   full text is in its tooltip. */
+.tt-source-status {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--th-space-4);
+  min-width: 0;
+  max-width: 50%;
+  font-size: var(--th-font-sm);
+}
+
+.tt-source-status__text,
+.tt-source-status__notice {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-source-status__notice {
+  color: var(--th-error-fg);
+  animation: tt-fade-in var(--th-dur) var(--th-ease);
+}

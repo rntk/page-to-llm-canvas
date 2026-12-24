@@ -1,6 +1,6 @@
 // Excerpt chat page tools: `read_page` reads a bounded window of numbered lines
 // of the source page; `search_page` finds lines by keyword.
-import { tokenize } from '../core/search/tokenize.js';
+import { rankPageLines } from '../core/search/rankPageLines.js';
 
 export const READ_PAGE_TOOL = Object.freeze({
   name: 'read_page',
@@ -135,24 +135,6 @@ const MAX_SEARCH_LIMIT = 20;
 // Longest stretch of one matching line returned, so a few long lines cannot
 // use up the whole result budget.
 const MAX_HIT_CHARS = 400;
-
-/**
- * Ranks page lines by how many distinct query words they contain.
- * @param {string[]} pageSentences
- * @param {string} query
- * @returns {Array<{line: number, score: number}>} Best first; ties keep page order.
- */
-export function rankPageLines(pageSentences, query) {
-  const wanted = [...new Set(tokenize(query))];
-  if (!wanted.length) return [];
-  const hits = [];
-  pageSentences.forEach((sentence, index) => {
-    const words = new Set(tokenize(sentence));
-    const score = wanted.reduce((sum, word) => sum + (words.has(word) ? 1 : 0), 0);
-    if (score) hits.push({ line: index + 1, score });
-  });
-  return hits.sort((a, b) => b.score - a.score || a.line - b.line);
-}
 
 /**
  * @param {object} options

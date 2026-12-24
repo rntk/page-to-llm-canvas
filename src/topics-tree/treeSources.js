@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { articleRootTitle } from '../domain/articleView.js';
 import { SUMMARY_TREE_STATUS } from '../shared/runtime/summaryTree.js';
 import { TOPIC_SOURCE, TOPIC_SOURCE_LABELS, summaryTreeRevision } from '../shared/topicSource.js';
-import SummaryTreeBar from './SummaryTreeBar.jsx';
+import SummaryTreeBar from '../components/SummaryTreeBar.jsx';
 import { buildSummaryTreeDisplayTree, buildTopicsDisplayTree } from './displayTree.js';
 
 export const TREE_SOURCES = Object.freeze({

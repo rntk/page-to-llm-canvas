@@ -4,7 +4,7 @@ import { MSG } from '../shared/runtime/messages.js';
 import { CHAT_TOOL_OUTCOMES, LLM_TASK_TYPES } from '../shared/runtime/telemetry.js';
 import { sendRuntimeMessage } from '../utils/runtimeMessages.js';
 import { createChatLogger } from './chatLogger.js';
-import { createToolLogEntry } from './toolLog.js';
+import { createToolLogEntry } from '../shared/runtime/toolLog.js';
 import {
   ARTICLE_CHAT_SYSTEM_PROMPT,
   EXCERPT_CHAT_SYSTEM_PROMPT,
@@ -14,7 +14,7 @@ import {
   buildQuestionDataMessage,
   buildSourceDataMessage,
 } from './articleChatPrompts.js';
-import { ARTICLE_CHAT_CHUNK_MAX_CHARS, chunkNumberedArticle } from './articleChunking.js';
+import { ARTICLE_CHAT_CHUNK_MAX_CHARS, chunkNumberedArticle } from '../core/llm/articleChunking.js';
 import { CHAT_HISTORY_MAX_CHARS, compactConversationHistory } from './conversationHistory.js';
 import {
   HIGHLIGHT_SPAN_TOOL,
@@ -36,7 +36,7 @@ import {
 } from './turnCancellation.js';
 
 // Re-exported so callers keep one import site.
-export { chunkNumberedArticle } from './articleChunking.js';
+export { chunkNumberedArticle } from '../core/llm/articleChunking.js';
 export { rangesOverlap } from './highlightTool.js';
 export { createTurnId } from './turnCancellation.js';
 
@@ -116,7 +116,7 @@ export function articleChatBudgets({
  * @property {number} [limits.chunkConcurrency]
  * @property {object} [effects]
  * @property {function(object): (void|Promise<void>)} [effects.onHighlight]
- * @property {function(import('./toolLog.js').ToolLogEntry): void} [effects.onToolCall]
+ * @property {function(import('../shared/runtime/toolLog.js').ToolLogEntry): void} [effects.onToolCall]
  *   Fires after each tool call resolves, for a live tool log in the UI only.
  * @property {object} [dependencies]
  * @property {Function} [dependencies.send]

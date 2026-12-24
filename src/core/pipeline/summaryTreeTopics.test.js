@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { addNode, PASSAGE } from './summaryTreeModel.js';
+import { addNode, PASSAGE } from '../../domain/summaryTreeModel.js';
 import { buildTopics, decodeTitles, placeTopics } from './summaryTreeTopics.js';
 import { createSummaryTreeLlm } from './summaryTreeRequests.js';
 

@@ -7,9 +7,17 @@
 // The delimiter itself is owned by src/shared/runtime/topicPath.js so the
 // worker pipeline and the frontend cannot drift apart. splitTopicPath is
 // re-exported here because it is part of the topic model's public vocabulary.
-import { formatTopicPath, splitTopicPath } from '../shared/runtime/topicPath.js';
+import { formatTopicPath, joinTopicPath, splitTopicPath } from '../shared/runtime/topicPath.js';
 
 export { splitTopicPath };
+
+export function normalizeTopicPath(path) {
+  return joinTopicPath(splitTopicPath(path));
+}
+
+export function spacedTopicPath(path) {
+  return formatTopicPath(splitTopicPath(path));
+}
 
 /**
  * Enforces the canonical topic-summary index entry contract at UI boundaries.

@@ -1,4 +1,6 @@
 import { SUMMARY_TREE_STAGE, SUMMARY_TREE_STATUS } from '../shared/runtime/summaryTree.js';
+import '../extension/styles/topic-page.css';
+import './summary-tree-bar.css';
 
 const STAGE_LABELS = {
   [SUMMARY_TREE_STAGE.PASSAGES]: 'Summarizing passages',

@@ -8,7 +8,9 @@ import {
 } from '../domain/topicColorUtils.js';
 import { getYouTubeTimestampLink, getYouTubeVideoId } from '../utils/youtubeTimestamp.js';
 import YouTubeTimestampButton from '../components/YouTubeTimestampButton.jsx';
-import { getSentencesForNode, spacedTopicPath, buildSummaryLookup } from './hierarchyUtils.js';
+import { getSentencesForNode } from './hierarchyUtils.js';
+import { spacedTopicPath } from '../domain/topicDomain.js';
+import { buildSummaryLookup } from '../domain/topicSummaryLookup.js';
 import TopicActionsMenu from '../components/TopicActionsMenu.jsx';
 
 // Fixed h:mm:ss labels keep timestamp links aligned.

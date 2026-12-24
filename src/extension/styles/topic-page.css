@@ -270,3 +270,50 @@
   }
 }
 
+/* Shared by the topics tree, the summary tree bar and the project page. */
+
+/* Bar buttons share the page bar's control height. */
+.tt-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: var(--th-control-h);
+  padding: 0 var(--th-space-4);
+  border: 1px solid var(--th-border-strong);
+  border-radius: 0;
+  background: var(--th-surface);
+  color: var(--th-accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--th-font-sm);
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color var(--th-dur-fast) var(--th-ease),
+    border-color var(--th-dur-fast) var(--th-ease),
+    color var(--th-dur-fast) var(--th-ease);
+}
+
+.tt-btn:hover {
+  background: var(--th-accent);
+  border-color: var(--th-accent);
+  color: var(--th-surface);
+}
+
+.tt-btn:focus-visible {
+  outline: var(--th-focus-ring, 2px solid var(--accent, currentcolor));
+  outline-offset: 1px;
+}
+
+.tt-muted {
+  color: var(--th-muted);
+  font-size: var(--th-font-sm);
+}
+
+/* Small reveals (a shown summary, a status notice). Timed by --th-dur, which
+   is zero under reduced motion. */
+@keyframes tt-fade-in {
+  from {
+    opacity: 0;
+  }
+}

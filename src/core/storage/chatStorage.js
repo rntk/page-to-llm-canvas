@@ -1,5 +1,5 @@
 import { MAX_TURN_EVENTS } from '../../shared/runtime/contracts.js';
-import { normalizeToolLog } from '../../chat/toolLog.js';
+import { normalizeToolLog } from '../../shared/runtime/toolLog.js';
 // Per-article chat persistence. Depends only on storage primitives and
 // realm-neutral key helpers; storage.js owns the one-way cascade dependency.
 import {

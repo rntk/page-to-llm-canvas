@@ -42,7 +42,7 @@ const mocks = vi.hoisted(() => ({
   handleShowSourceSentences: vi.fn(),
 }));
 
-vi.mock('./hooks/useRecord.js', () => ({
+vi.mock('../shared/hooks/useRecord.js', () => ({
   useRecord: () => ({ record: state.record, error: state.error, isDeleted: state.isDeleted }),
 }));
 

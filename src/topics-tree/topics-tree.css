@@ -1,5 +1,5 @@
-/* Topics tree canvas styles. Page chrome and the spacing/type/motion scales
-   come from topic-page.css. */
+/* Topics tree canvas styles. Page chrome, the spacing/type/motion scales, bar
+   buttons, muted text and the tt-fade-in keyframes come from topic-page.css. */
 
 .tt-page__body {
   display: flex;
@@ -51,24 +51,6 @@
   cursor: inherit;
 }
 
-/* Bar buttons share the page bar's control height. */
-.tt-btn {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  height: var(--th-control-h);
-  padding: 0 var(--th-space-4);
-  border: 1px solid var(--th-border-strong);
-  border-radius: 0;
-  background: var(--th-surface);
-  color: var(--th-accent);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--th-font-sm);
-  line-height: 1;
-  white-space: nowrap;
-}
-
 /* Inline chips inside nodes and cards: they take the surrounding text's size
    and line so they sit on its baseline. */
 .tt-link-button,
@@ -91,7 +73,6 @@
   color: var(--th-accent);
 }
 
-.tt-btn,
 .tt-link-button,
 .tt-node__count,
 .tt-card__chat-fold {
@@ -101,7 +82,6 @@
     color var(--th-dur-fast) var(--th-ease);
 }
 
-.tt-btn:hover,
 .tt-link-button:hover {
   background: var(--th-accent);
   border-color: var(--th-accent);
@@ -120,18 +100,12 @@
   color: var(--th-fg);
 }
 
-.tt-btn:focus-visible,
 .tt-link-button:focus-visible,
 .tt-node__count:focus-visible,
 .tt-card__chat-fold:focus-visible,
 .tt-source-article a:focus-visible {
   outline: var(--th-focus-ring);
   outline-offset: 1px;
-}
-
-.tt-muted {
-  color: var(--th-muted);
-  font-size: var(--th-font-sm);
 }
 
 /* ---------- canvas ---------- */
@@ -240,14 +214,6 @@
 
 @keyframes tt-fade-out {
   to {
-    opacity: 0;
-  }
-}
-
-/* Small reveals (a shown summary, a status notice). Timed by --th-dur, which
-   is zero under reduced motion. */
-@keyframes tt-fade-in {
-  from {
     opacity: 0;
   }
 }
@@ -756,31 +722,6 @@
   height: 12px;
   background: linear-gradient(135deg, transparent 50%, var(--th-border-strong) 50%);
   cursor: nwse-resize;
-}
-
-/* Summary tree build status, in the page bar. Long text is cut short; the
-   full text is in its tooltip. */
-.tt-source-status {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: var(--th-space-4);
-  min-width: 0;
-  max-width: 50%;
-  font-size: var(--th-font-sm);
-}
-
-.tt-source-status__text,
-.tt-source-status__notice {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tt-source-status__notice {
-  color: var(--th-error-fg);
-  animation: tt-fade-in var(--th-dur) var(--th-ease);
 }
 
 .tt-source-switcher {

@@ -26,7 +26,7 @@ import {
   generateSummaries,
   markFailed,
 } from './summaryTreeGeneration.js';
-import { PASSAGE, ROOT, topicIds } from './summaryTreeModel.js';
+import { PASSAGE, ROOT, topicIds } from '../../domain/summaryTreeModel.js';
 import { createSummaryTreeJudge, createSummaryTreeLlm } from './summaryTreeRequests.js';
 import { TOPIC_BATCH_CHARS, buildTopics, placeTopics } from './summaryTreeTopics.js';
 import {

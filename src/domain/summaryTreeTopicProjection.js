@@ -10,7 +10,7 @@
  * pipeline index has no root entry.
  */
 
-import { PASSAGE, summaryText } from '../core/pipeline/summaryTreeModel.js';
+import { PASSAGE, summaryText } from './summaryTreeModel.js';
 import { joinTopicPath } from '../shared/runtime/topicPath.js';
 import { sortedUnique } from '../shared/runtime/sortedUnique.js';
 import { splitSentenceRuns } from './topicDomain.js';

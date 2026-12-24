@@ -3,7 +3,7 @@
 // never reach the model: a sentence is identified by its article plus that
 // article's own sentence number. Node ids ("n3") are opaque handles, not citations.
 
-import { claimSentences } from '../pipeline/summaryTreeModel.js';
+import { claimSentences } from '../../domain/summaryTreeModel.js';
 import { createTreeModel } from './projectTreeModel.js';
 import { createTopicSearch } from './projectTopicSearch.js';
 

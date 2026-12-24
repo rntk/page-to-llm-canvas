@@ -8,7 +8,7 @@ import {
 } from './projectTopicTree.js';
 import { runSummaryTree } from '../pipeline/summaryTreeStage.js';
 import { createProjectStrategy } from './projectTopicStrategy.js';
-import { claimSentences } from '../pipeline/summaryTreeModel.js';
+import { claimSentences } from '../../domain/summaryTreeModel.js';
 import {
   buildTopicGroupingPrompt,
   buildTopicTitlesPrompt,

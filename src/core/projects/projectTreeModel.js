@@ -1,4 +1,4 @@
-import { PASSAGE, ROOT, summaryText } from '../pipeline/summaryTreeModel.js';
+import { PASSAGE, ROOT, summaryText } from '../../domain/summaryTreeModel.js';
 import { sortedUnique } from '../../shared/runtime/sortedUnique.js';
 
 /**

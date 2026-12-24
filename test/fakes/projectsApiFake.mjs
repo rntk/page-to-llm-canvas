@@ -4,8 +4,8 @@ import { vi } from 'vitest';
  * Builds a projects API fake (see `createProjectsApi`). Each method is a `vi.fn`
  * resolving to an inert success; pass overrides for calls a test cares about.
  *
- * @param {Partial<import('../../src/project/projectsApi.js').ProjectsApi>} [overrides]
- * @returns {import('../../src/project/projectsApi.js').ProjectsApi}
+ * @param {Partial<import('../../src/shared/projects/projectsApi.js').ProjectsApi>} [overrides]
+ * @returns {import('../../src/shared/projects/projectsApi.js').ProjectsApi}
  */
 export function createFakeProjectsApi(overrides = {}) {
   return {

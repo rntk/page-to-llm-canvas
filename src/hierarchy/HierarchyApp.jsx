@@ -2,7 +2,7 @@ import { projectArticleView } from '../domain/articleView.js';
 import { useStableJsonValue } from '../shared/hooks/useStableJsonValue.js';
 import { clickedOutsideDialog, useModalDialog } from '../shared/useModalDialog.js';
 import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
-import { useRecord } from '../canvas/hooks/useRecord.js';
+import { useRecord } from '../shared/hooks/useRecord.js';
 import TopicHierarchyView from './TopicHierarchyView.jsx';
 import { getSentencesForNode } from './hierarchyUtils.js';
 import { getYouTubeTimestampLink, getYouTubeVideoId } from '../utils/youtubeTimestamp.js';
@@ -23,9 +23,8 @@ import {
   useTopicSourceRecord,
 } from '../shared/topicSource.js';
 import TopicSourceSwitcher from '../components/TopicSourceSwitcher.jsx';
-import SummaryTreeBar from '../topics-tree/SummaryTreeBar.jsx';
+import SummaryTreeBar from '../components/SummaryTreeBar.jsx';
 import '../extension/styles/topic-page.css';
-import '../topics-tree/topics-tree.css';
 import './hierarchy.css';
 import ArticleChat from '../chat/ArticleChat.jsx';
 import { createToChatAction } from '../chat/topicScope.js';

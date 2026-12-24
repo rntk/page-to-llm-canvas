@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { browserProjectsApi, subscribeProjectChanges } from '../project/projectsApi.js';
+import { browserProjectsApi } from '../shared/projects/projectsApi.js';
+import { subscribeProjectChanges } from '../shared/projects/projectChanges.js';
 import { useProjectsOverview } from './useProjectsOverview.js';
 
 // Chrome tab group colors mapped to approximations of the browser's own chips.

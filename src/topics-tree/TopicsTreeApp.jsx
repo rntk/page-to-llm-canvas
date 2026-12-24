@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { projectArticleView } from '../domain/articleView.js';
-import { useRecord } from '../canvas/hooks/useRecord.js';
+import { useRecord } from '../shared/hooks/useRecord.js';
 import { getYouTubeVideoId } from '../utils/youtubeTimestamp.js';
 import { PIPELINE_STATUS } from '../shared/runtime/contracts.js';
 import { useSummaryTreeActions, useSummaryTreeState } from '../shared/topicSource.js';

@@ -4,7 +4,7 @@
 
 import { fnv1a } from '../../shared/runtime/hash.js';
 import { PIPELINE_STATUS } from '../../shared/runtime/contracts.js';
-import { ROOT, TOPIC, createPassage, createTopic } from '../pipeline/summaryTreeModel.js';
+import { ROOT, TOPIC, createPassage, createTopic } from '../../domain/summaryTreeModel.js';
 import { PASSAGE_MAX_CHARS, buildPassages } from '../pipeline/summaryTreePassages.js';
 import { splitTopicPath } from '../../shared/runtime/topicPath.js';
 import { sortedUnique } from '../../shared/runtime/sortedUnique.js';

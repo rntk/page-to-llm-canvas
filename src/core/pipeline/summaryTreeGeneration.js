@@ -4,11 +4,11 @@
 // it reports each outcome to the stage, which applies it before checkpointing.
 
 import { LLM_TASK_TYPES } from '../metrics/llm.js';
-import { LEVEL, PASSAGE, TOPIC, cleanTitle, relay } from './summaryTreeModel.js';
+import { LEVEL, PASSAGE, TOPIC, cleanTitle, relay } from '../../domain/summaryTreeModel.js';
 import { buildSummaryTreeSummaryPrompt, claimSupportedQuestion, NO } from './summaryTreePrompts.js';
 import { extractObject, yesProbability } from './summaryTreeAnswers.js';
 
-/** @import { SummaryTreeNode, SummaryLevel } from './summaryTreeModel.js' */
+/** @import { SummaryTreeNode, SummaryLevel } from '../../domain/summaryTreeModel.js' */
 
 const ITEM_ID = 'item';
 const CITED_CHARS = 4000;

@@ -1,7 +1,7 @@
-import { PASSAGE, summaryText } from '../core/pipeline/summaryTreeModel.js';
+import { PASSAGE, summaryText } from '../domain/summaryTreeModel.js';
 import { buildTopicTree } from '../domain/topicTree.js';
 import { getTopicSentenceNumbers } from '../domain/topicDomain.js';
-import { buildSummaryLookup } from '../hierarchy/hierarchyUtils.js';
+import { buildSummaryLookup } from '../domain/topicSummaryLookup.js';
 import { joinTopicPath } from '../shared/runtime/topicPath.js';
 import { sortedUnique } from '../shared/runtime/sortedUnique.js';
 

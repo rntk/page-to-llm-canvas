@@ -5,9 +5,9 @@
 
 import { choice } from '../llm/decisionClient.js';
 import { PROMPT_DELIMITER } from '../promptDelimiters.js';
-import { LEVEL } from './summaryTreeModel.js';
+import { LEVEL } from '../../domain/summaryTreeModel.js';
 
-/** @import { SummaryLevel } from './summaryTreeModel.js' */
+/** @import { SummaryLevel } from '../../domain/summaryTreeModel.js' */
 
 const { payloadPrefix, close } = PROMPT_DELIMITER;
 

@@ -5,7 +5,7 @@
 // LLM (numbered chunks, small JSON replies) and a decision model (one typed
 // question per passage, mapped to relevance by thresholds in code).
 
-import { chunkNumberedArticle } from '../../chat/articleChunking.js';
+import { chunkNumberedArticle } from '../llm/articleChunking.js';
 import { choice, decisionRequestFits } from '../llm/decisionClient.js';
 import { executeDecisionWithRetry } from '../llm/decisionRetry.js';
 import { makeAbortError, sleepWithAbort } from '../llm/abortSignals.js';

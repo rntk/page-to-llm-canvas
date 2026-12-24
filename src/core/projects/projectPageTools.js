@@ -4,7 +4,7 @@
 // these tools let it read or search specific pages, or re-run the scan for a
 // different sub-question.
 
-import { rankPageLines } from '../../chat/readPageTool.js';
+import { rankPageLines } from '../search/rankPageLines.js';
 import { CHAT_TOOL_OUTCOMES } from '../../shared/runtime/telemetry.js';
 import { makeAbortError } from '../llm/abortSignals.js';
 import { parallelMap } from '../llm/concurrency.js';

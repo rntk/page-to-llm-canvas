@@ -1,4 +1,4 @@
-import { PASSAGE, ROOT, TOPIC, treeLevels } from './summaryTreeModel.js';
+import { PASSAGE, ROOT, TOPIC, treeLevels } from '../../domain/summaryTreeModel.js';
 import {
   SUMMARY_TREE_STAGE,
   SUMMARY_TREE_STATUS,
